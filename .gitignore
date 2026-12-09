@@ -1,0 +1,5 @@
+node_modules/
+whisper.cpp/
+tests/
+hyperframes/card-test/renders/
+*.log

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "historyId": "11a9db58-ddc0-4eb9-921a-79eb44071128",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "CLAUDE.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/53/53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "73446ca6c175510df13c3639127a26adaf524d306f9e74aa8cf40c125faa062d",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/73/73446ca6c175510df13c3639127a26adaf524d306f9e74aa8cf40c125faa062d"
+    },
+    "meta.json": {
+      "hash": "b14ccc6b3947fa97aeb6d662d705503358b4fce399c2a8c1b16c6b0b9b068f5c",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/b1/b14ccc6b3947fa97aeb6d662d705503358b4fce399c2a8c1b16c6b0b9b068f5c"
+    },
+    "package.json": {
+      "hash": "6345f24ad6f020743da1658504c77b24882957499d0ec1001e4bd2aa355ca646",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/63/6345f24ad6f020743da1658504c77b24882957499d0ec1001e4bd2aa355ca646"
+    },
+    "vendor/gsap.min.js": {
+      "hash": "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb",
+      "content": "/root/.cache/hyperframes/history/11a9db58-ddc0-4eb9-921a-79eb44071128/blobs/92/92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "1109532b-9f2f-4a67-bd32-a56c54d6fbe5",
+      "completedAt": 1796800103112,
+      "output": "/home/user/video-tools/tests/hyperframes_card.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}
