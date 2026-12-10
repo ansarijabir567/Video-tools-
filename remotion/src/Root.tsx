@@ -1,6 +1,7 @@
 import React from 'react';
 import {Composition} from 'remotion';
 import {KineticCaptions, CaptionProps} from './KineticCaptions';
+import {HindiReel, ReelProps} from './HindiReel';
 
 const FPS = 30;
 const sample: CaptionProps = {
@@ -14,6 +15,7 @@ const sample: CaptionProps = {
 };
 
 export const RemotionRoot: React.FC = () => (
+  <>
   <Composition
     id="KineticCaptions"
     component={KineticCaptions}
@@ -27,4 +29,16 @@ export const RemotionRoot: React.FC = () => (
       return {durationInFrames: Math.max(30, Math.ceil((last + 0.6) * FPS))};
     }}
   />
+
+  <Composition
+    id="HindiReel"
+    component={HindiReel}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={300}
+    defaultProps={{video: 'edited.mp4', duration: 10, phrases: [], keywords: [], transitions: [], xfade: 0.25} as ReelProps}
+    calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
+  />
+  </>
 );

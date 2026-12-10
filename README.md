@@ -14,3 +14,24 @@ Remotion and HyperFrames use the pre-installed Chromium in /opt/pw-browsers.
 HyperFrames compositions must load GSAP from `vendor/gsap.min.js`, because the jsDelivr CDN is blocked.
 HyperFrames telemetry is disabled.
 More Whisper models: `cd whisper.cpp && bash models/download-ggml-model.sh small.en`
+
+## Reel pipeline (`pipeline/`): trim → transitions → Hindi captions → music + SFX
+
+```bash
+pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 1st run: cuts, transitions, transcript -> captions_auto.json
+# review captions_auto.json, save as projects/myclip/captions.json, then:
+pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 2nd run: music, SFX, Remotion render -> final_reel.mp4
+```
+
+| Step | Script | What it does |
+|---|---|---|
+| 1 | `01_find_cuts.py` | FFmpeg silencedetect → keeps speech with padding (`--min-gap`, `--pad`, `--noise`) |
+| 2 | `02_cut_and_transition.py` | Trims pieces, alternating 110% punch-in, 0.25 s cross-dissolves, fade in/out → `edited.mp4` + `timeline.json` |
+| 3 | `03_transcribe_hindi.sh` | whisper.cpp `small` model, Hindi, Silero VAD, word timings |
+| 3b | `words_to_phrases.py` | Groups words into caption phrases, drops Whisper repeat-loops |
+| 4 | `04_make_music_sfx.py` | Generates original music (C-G-Am-F, 100 BPM) + whoosh/pop/shutter SFX |
+| 5 | `05_render_reel.sh` | Remotion `HindiReel`: video + word-by-word Hindi captions (keywords coloured) + ducked music + SFX, then loudness master to -14 LUFS |
+
+`captions.json`: `{"keywords": [...], "phrases": [{"start", "end", "text"}]}`, with times on the edited video. Edit the text and re-run step 5 only.
+Replace `public/audio/music.wav` with your own track if you prefer.
+Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Silero VAD (`models/download-vad-model.sh silero-v6.2.0`).

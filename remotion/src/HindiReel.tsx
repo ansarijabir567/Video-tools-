@@ -1,0 +1,112 @@
+import React from 'react';
+import {AbsoluteFill, Audio, OffthreadVideo, Sequence, interpolate, spring, staticFile,
+  useCurrentFrame, useVideoConfig} from 'remotion';
+
+export type Phrase = {start: number; end: number; text: string; check?: boolean};
+export type ReelProps = {
+  video: string;            // file in the public dir
+  duration: number;         // seconds
+  phrases: Phrase[];
+  keywords: string[];
+  transitions: number[];    // seconds where a cross-dissolve starts
+  xfade: number;
+  music?: string; musicVolume?: number; musicDuck?: number;
+  sfx?: {whoosh?: string; pop?: string; shutter?: string};
+  shutterAt?: number;
+};
+
+type Word = {text: string; start: number; end: number; key: boolean};
+
+// Split a phrase into words and spread its time across them by length.
+const toWords = (p: Phrase, keywords: string[]): Word[] => {
+  const parts = p.text.split(/\s+/).filter(Boolean);
+  const weights = parts.map((w) => Math.max(2, [...w].length));
+  const total = weights.reduce((x, y) => x + y, 0);
+  let t = p.start;
+  return parts.map((w, i) => {
+    const d = ((p.end - p.start) * weights[i]) / total;
+    const clean = w.replace(/[.,!?…।]/g, '');
+    const word = {text: w, start: t, end: t + d, key: keywords.some((k) => clean.includes(k))};
+    t += d;
+    return word;
+  });
+};
+
+const OUTLINE = [...Array(16)].map((_, i) => {
+  const a = (i / 16) * Math.PI * 2;
+  return `${(Math.cos(a) * 6).toFixed(1)}px ${(Math.sin(a) * 6).toFixed(1)}px 0 #000`;
+}).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
+
+const Caption: React.FC<{phrase: Phrase; keywords: string[]}> = ({phrase, keywords}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  const words = toWords(phrase, keywords);
+  const enter = spring({frame: frame - Math.round(phrase.start * fps), fps, config: {damping: 14}});
+  const exit = interpolate(t, [phrase.end - 0.12, phrase.end + 0.08], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  return (
+    <div style={{position: 'absolute', left: 80, right: 80, top: 1230, display: 'flex', flexWrap: 'wrap',
+      justifyContent: 'center', alignContent: 'center', columnGap: 34, rowGap: 0,
+      opacity: exit, transform: `translateY(${(1 - enter) * 60}px)`}}>
+      {words.map((w) => {
+        const local = frame - Math.round(w.start * fps);
+        const pop = spring({frame: local, fps, config: {damping: 9, stiffness: 220}});
+        const active = t >= w.start && t < w.end;
+        const color = w.key ? '#3FE0FF' : active ? '#FFE14D' : '#FFFFFF';
+        return (
+          <span key={w.start} style={{
+            fontFamily: '"Noto Sans Devanagari", sans-serif', fontWeight: 800, fontSize: w.key ? 88 : 80,
+            lineHeight: 1.35, color, textShadow: OUTLINE,
+            opacity: local < -1 ? 0 : 1,
+            transform: `scale(${(local < -1 ? 0.4 : 0.5 + 0.5 * pop) * (active ? 1.12 : 1)}) rotate(${w.key && active ? -3 : 0}deg)`,
+            display: 'inline-block', margin: '0 6px'}}>{w.text}</span>
+        );
+      })}
+    </div>
+  );
+};
+
+export const HindiReel: React.FC<ReelProps> = (p) => {
+  const {fps} = useVideoConfig();
+  const now = useCurrentFrame() / fps;
+  const f = (s: number) => Math.max(0, Math.round(s * fps));
+
+  // Music ducking: quieter while someone is talking, louder in the gaps.
+  const vol = p.musicVolume ?? 0.45, duck = p.musicDuck ?? 0.16;
+  const musicVolume = (frame: number) => {
+    const t = frame / fps;
+    let gap = Infinity;
+    for (const ph of p.phrases) gap = Math.min(gap, t < ph.start ? ph.start - t : t > ph.end ? t - ph.end : 0);
+    return interpolate(gap, [0, 0.5], [duck, vol], {extrapolateRight: 'clamp'});
+  };
+
+  const keyWordTimes = p.phrases.flatMap((ph) => toWords(ph, p.keywords)).filter((w) => w.key).map((w) => w.start);
+
+  return (
+    <AbsoluteFill style={{backgroundColor: 'black'}}>
+      <OffthreadVideo src={staticFile(p.video)} />
+      {p.music ? <Audio src={staticFile(p.music)} volume={musicVolume} /> : null}
+
+      {p.sfx?.whoosh && p.transitions.map((t) => (
+        <Sequence key={`w${t}`} from={f(t + p.xfade / 2 - 0.27)} durationInFrames={f(0.6)}>
+          <Audio src={staticFile(p.sfx!.whoosh!)} volume={0.35} />
+        </Sequence>
+      ))}
+      {p.sfx?.pop && keyWordTimes.map((t) => (
+        <Sequence key={`p${t}`} from={f(t)} durationInFrames={f(0.2)}>
+          <Audio src={staticFile(p.sfx!.pop!)} volume={0.3} />
+        </Sequence>
+      ))}
+      {p.sfx?.shutter && p.shutterAt !== undefined ? (
+        <Sequence from={f(p.shutterAt)} durationInFrames={f(0.4)}>
+          <Audio src={staticFile(p.sfx.shutter)} volume={0.6} />
+        </Sequence>
+      ) : null}
+
+      {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
+      {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
+        <Caption key={ph.start} phrase={ph} keywords={p.keywords} />
+      ))}
+    </AbsoluteFill>
+  );
+};

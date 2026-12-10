@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Step 2 - cut the video and join the pieces with smooth transitions.
+- Every other piece gets a gentle punch-in zoom so jump cuts look intentional.
+- Pieces are joined with short cross-dissolves (video xfade + audio acrossfade).
+- Fade in from black at the start and out at the end.
+Writes the edited video plus timeline.json (where each piece and each transition
+lands on the new timeline; used for sound effects).
+Usage: 02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json [--xfade 0.25] [--zoom 1.1]
+"""
+import argparse, json, subprocess
+
+ap = argparse.ArgumentParser()
+ap.add_argument("src"); ap.add_argument("cuts"); ap.add_argument("out"); ap.add_argument("timeline")
+ap.add_argument("--xfade", type=float, default=0.25, help="transition length (s)")
+ap.add_argument("--zoom", type=float, default=1.10, help="punch-in zoom for alternate pieces")
+ap.add_argument("--transition", default="fade", help="xfade type: fade, smoothleft, circleopen, ...")
+ap.add_argument("--size", default="1080x1920")
+ap.add_argument("--fps", type=int, default=30)
+a = ap.parse_args()
+
+W, H = map(int, a.size.split("x"))
+cuts = json.load(open(a.cuts))
+T, n = a.xfade, len(cuts)
+f = []
+for i, c in enumerate(cuts):
+    z = a.zoom if i % 2 else 1.0
+    zoom = f",scale={int(W*z)//2*2}:{int(H*z)//2*2},crop={W}:{H}" if z != 1.0 else ""
+    f.append(f"[0:v]trim={c['start']}:{c['end']},setpts=PTS-STARTPTS,"
+             f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}{zoom},"
+             f"fps={a.fps},format=yuv420p,setsar=1[v{i}]")
+    f.append(f"[0:a]atrim={c['start']}:{c['end']},asetpts=PTS-STARTPTS,aresample=48000[a{i}]")
+
+timeline, t, transitions = [], 0.0, []
+vprev, aprev = "v0", "a0"
+for i, c in enumerate(cuts):
+    d = c["end"] - c["start"]
+    timeline.append({"src_start": c["start"], "src_end": c["end"], "start": round(t, 3), "end": round(t + d, 3)})
+    if i == 0:
+        t += d; continue
+    offset = t - T                       # overlap the previous piece by T seconds
+    transitions.append(round(offset, 3))
+    f.append(f"[{vprev}][v{i}]xfade=transition={a.transition}:duration={T}:offset={offset:.3f}[vx{i}]")
+    f.append(f"[{aprev}][a{i}]acrossfade=d={T}:c1=tri:c2=tri[ax{i}]")
+    vprev, aprev = f"vx{i}", f"ax{i}"
+    timeline[-1]["start"] = round(offset, 3); timeline[-1]["end"] = round(offset + d, 3)
+    t = offset + d
+
+total = t
+f.append(f"[{vprev}]fade=t=in:st=0:d=0.4,fade=t=out:st={total-0.5:.3f}:d=0.5[vout]")
+f.append(f"[{aprev}]afade=t=in:st=0:d=0.2,afade=t=out:st={total-0.5:.3f}:d=0.5[aout]")
+
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.src, "-filter_complex", ";".join(f),
+                "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", a.out], check=True)
+json.dump({"duration": round(total, 3), "fps": a.fps, "pieces": timeline, "transitions": transitions},
+          open(a.timeline, "w"), indent=1)
+print(f"edited video: {total:.2f}s, {n} pieces, {len(transitions)} transitions")
