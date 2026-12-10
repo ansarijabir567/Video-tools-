@@ -5,7 +5,8 @@
 - Fade in from black at the start and out at the end.
 Writes the edited video plus timeline.json (where each piece and each transition
 lands on the new timeline; used for sound effects).
-Usage: 02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json [--xfade 0.25] [--zoom 1.1]
+- Colour grade (contrast + saturation) on the picture only, so captions added later stay clean.
+Usage: 02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json [--xfade 0.25] [--zoom 1.1] [--grade FILTER] [--lossless]
 """
 import argparse, json, subprocess
 
@@ -16,6 +17,9 @@ ap.add_argument("--zoom", type=float, default=1.10, help="punch-in zoom for alte
 ap.add_argument("--transition", default="fade", help="xfade type: fade, smoothleft, circleopen, ...")
 ap.add_argument("--size", default="1080x1920")
 ap.add_argument("--fps", type=int, default=30)
+ap.add_argument("--grade", default="eq=contrast=1.12:saturation=1.3",
+                help="FFmpeg colour grade applied to the picture ('' = none). Default: +12%% contrast, +30%% saturation")
+ap.add_argument("--lossless", action="store_true", help="lossless H.264 (qp 0) + ALAC audio intermediate")
 a = ap.parse_args()
 
 W, H = map(int, a.size.split("x"))
@@ -46,12 +50,14 @@ for i, c in enumerate(cuts):
     t = offset + d
 
 total = t
-f.append(f"[{vprev}]fade=t=in:st=0:d=0.4,fade=t=out:st={total-0.5:.3f}:d=0.5[vout]")
+grade = f"{a.grade}," if a.grade else ""
+f.append(f"[{vprev}]{grade}fade=t=in:st=0:d=0.4,fade=t=out:st={total-0.5:.3f}:d=0.5,format=yuv420p[vout]")
 f.append(f"[{aprev}]afade=t=in:st=0:d=0.2,afade=t=out:st={total-0.5:.3f}:d=0.5[aout]")
 
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.src, "-filter_complex", ";".join(f),
-                "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium", "-crf", "16",
-                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", a.out], check=True)
+subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", a.src, "-filter_complex", ";".join(f),
+                "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium"]
+               + (["-qp", "0", "-c:a", "alac"] if a.lossless else ["-crf", "16", "-c:a", "aac", "-b:a", "256k"])
+               + ["-movflags", "+faststart", a.out], check=True)
 json.dump({"duration": round(total, 3), "fps": a.fps, "pieces": timeline, "transitions": transitions},
           open(a.timeline, "w"), indent=1)
 print(f"edited video: {total:.2f}s, {n} pieces, {len(transitions)} transitions")

@@ -26,7 +26,7 @@ pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 2nd run: music, SFX, 
 | Step | Script | What it does |
 |---|---|---|
 | 1 | `01_find_cuts.py` | FFmpeg silencedetect → keeps speech with padding (`--min-gap`, `--pad`, `--noise`) |
-| 2 | `02_cut_and_transition.py` | Trims pieces, alternating 110% punch-in, 0.25 s cross-dissolves, fade in/out → `edited.mp4` + `timeline.json` |
+| 2 | `02_cut_and_transition.py` | Trims pieces, alternating 110% punch-in, 0.25 s cross-dissolves, fade in/out, colour grade (`--grade`, default contrast 1.12 / saturation 1.3), `--lossless` intermediate → `edited.mp4` + `timeline.json` |
 | 2b | `02b_level_voice.py` | Voice cleanup + levelling: high-pass, denoise, 5:1 compressor, dynaudnorm, limiter, fixed gain to -16 LUFS |
 | 3 | `03_transcribe_hindi.sh` | whisper.cpp `small` model, Hindi, Silero VAD, word timings |
 | 3b | `words_to_phrases.py` | Groups words into caption phrases, drops Whisper repeat-loops |
@@ -39,3 +39,9 @@ English subtitles: `pipeline/run_all.sh in.mp4 projects/x captions_en.json "Noto
 `captions.json`: `{"keywords": [...], "phrases": [{"start", "end", "text"}]}`, with times on the edited video. Edit the text and re-run step 5 only.
 Replace `public/audio/music.wav` with your own track if you prefer.
 Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Silero VAD (`models/download-vad-model.sh silero-v6.2.0`).
+
+### Quality settings
+- Intermediates: lossless H.264 (qp 0, ALAC) → Remotion ProRes 422 HQ (PNG frames), so quality is not lost between steps.
+- Delivery: H.264 High 5.1, 50 Mbps (max 60), AAC 320k, BT.709 tags. Change with `VBITRATE=80M VMAX=100M`.
+- `MASTER=1` also writes `*_master.mov`: ProRes 422 HQ 10-bit + 24-bit PCM (~230 Mbps, for archiving/re-editing).
+- Captions: Noto Sans Bold, word being spoken in yellow (`highlightColor`); `keywordColor` is optional.

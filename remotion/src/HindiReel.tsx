@@ -19,6 +19,9 @@ export type ReelProps = {
   captionTop?: number;      // caption box (px from top / bottom); default = lower third, above app UI
   captionBottom?: number;
   captionSize?: number;
+  captionWeight?: number;
+  highlightColor?: string;  // colour of the word being spoken
+  keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
 };
 
 type Word = {text: string; start: number; end: number; key: boolean};
@@ -45,7 +48,9 @@ const OUTLINE = [...Array(16)].map((_, i) => {
   return `${(Math.cos(a) * 6).toFixed(1)}px ${(Math.sin(a) * 6).toFixed(1)}px 0 #000`;
 }).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
 
-const Caption: React.FC<{phrase: Phrase; keywords: string[]; font: string; top: number; bottom: number; size: number}> = ({phrase, keywords, font, top, bottom, size}) => {
+type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string};
+const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phrase, keywords, st}) => {
+  const {font, top, bottom, size, weight, highlight, keyword} = st;
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -60,10 +65,10 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]; font: string; top: 
         const local = frame - Math.round(w.start * fps);
         const pop = spring({frame: local, fps, config: {damping: 9, stiffness: 220}});
         const active = t >= w.start && t < w.end;
-        const color = w.key ? '#3FE0FF' : active ? '#FFE14D' : '#FFFFFF';
+        const color = active ? highlight : w.key && keyword ? keyword : '#FFFFFF';
         return (
           <span key={w.start} style={{
-            fontFamily: font, fontWeight: 800, fontSize: w.key ? size * 1.1 : size,
+            fontFamily: font, fontWeight: weight, fontSize: w.key ? size * 1.1 : size,
             lineHeight: 1.35, color, textShadow: OUTLINE,
             opacity: local < -1 ? 0 : 1,
             transform: `scale(${(local < -1 ? 0.4 : 0.5 + 0.5 * pop) * (active ? 1.12 : 1)}) rotate(${w.key && active ? -3 : 0}deg)`,
@@ -114,9 +119,10 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
-        <Caption key={ph.start} phrase={ph} keywords={p.keywords}
-          font={p.captionFont ?? '"Noto Sans Devanagari", sans-serif'}
-          top={p.captionTop ?? 1300} bottom={p.captionBottom ?? 280} size={p.captionSize ?? 80} />
+        <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
+          font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
+          top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
+          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}} />
       ))}
     </AbsoluteFill>
   );
