@@ -13,6 +13,12 @@ export type ReelProps = {
   music?: string; musicVolume?: number; musicDuck?: number;
   sfx?: {whoosh?: string; pop?: string; shutter?: string};
   shutterAt?: number;
+  voice?: string;           // levelled voice track; if set, the video's own audio is muted
+  musicDucked?: boolean;    // music file already has smooth ducking baked in -> play at constant volume
+  captionFont?: string;
+  captionTop?: number;      // caption box (px from top / bottom); default = lower third, above app UI
+  captionBottom?: number;
+  captionSize?: number;
 };
 
 type Word = {text: string; start: number; end: number; key: boolean};
@@ -26,7 +32,9 @@ const toWords = (p: Phrase, keywords: string[]): Word[] => {
   return parts.map((w, i) => {
     const d = ((p.end - p.start) * weights[i]) / total;
     const clean = w.replace(/[.,!?…।]/g, '');
-    const word = {text: w, start: t, end: t + d, key: keywords.some((k) => clean.includes(k))};
+    // Latin keywords: whole word, any case. Devanagari keywords: substring (catches suffixes like कैमरे).
+    const key = keywords.some((k) => /^[\x00-\x7F]+$/.test(k) ? clean.toLowerCase() === k.toLowerCase() : clean.includes(k));
+    const word = {text: w, start: t, end: t + d, key};
     t += d;
     return word;
   });
@@ -37,7 +45,7 @@ const OUTLINE = [...Array(16)].map((_, i) => {
   return `${(Math.cos(a) * 6).toFixed(1)}px ${(Math.sin(a) * 6).toFixed(1)}px 0 #000`;
 }).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
 
-const Caption: React.FC<{phrase: Phrase; keywords: string[]}> = ({phrase, keywords}) => {
+const Caption: React.FC<{phrase: Phrase; keywords: string[]; font: string; top: number; bottom: number; size: number}> = ({phrase, keywords, font, top, bottom, size}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -45,8 +53,8 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]}> = ({phrase, keywor
   const enter = spring({frame: frame - Math.round(phrase.start * fps), fps, config: {damping: 14}});
   const exit = interpolate(t, [phrase.end - 0.12, phrase.end + 0.08], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
-    <div style={{position: 'absolute', left: 80, right: 80, top: 1230, display: 'flex', flexWrap: 'wrap',
-      justifyContent: 'center', alignContent: 'center', columnGap: 34, rowGap: 0,
+    <div style={{position: 'absolute', left: 80, right: 80, top, bottom, display: 'flex', flexWrap: 'wrap',
+      justifyContent: 'center', alignContent: 'center', columnGap: 24, rowGap: 0,
       opacity: exit, transform: `translateY(${(1 - enter) * 60}px)`}}>
       {words.map((w) => {
         const local = frame - Math.round(w.start * fps);
@@ -55,7 +63,7 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]}> = ({phrase, keywor
         const color = w.key ? '#3FE0FF' : active ? '#FFE14D' : '#FFFFFF';
         return (
           <span key={w.start} style={{
-            fontFamily: '"Noto Sans Devanagari", sans-serif', fontWeight: 800, fontSize: w.key ? 88 : 80,
+            fontFamily: font, fontWeight: 800, fontSize: w.key ? size * 1.1 : size,
             lineHeight: 1.35, color, textShadow: OUTLINE,
             opacity: local < -1 ? 0 : 1,
             transform: `scale(${(local < -1 ? 0.4 : 0.5 + 0.5 * pop) * (active ? 1.12 : 1)}) rotate(${w.key && active ? -3 : 0}deg)`,
@@ -84,8 +92,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
-      <OffthreadVideo src={staticFile(p.video)} />
-      {p.music ? <Audio src={staticFile(p.music)} volume={musicVolume} /> : null}
+      <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
+      {p.voice ? <Audio src={staticFile(p.voice)} /> : null}
+      {p.music ? <Audio src={staticFile(p.music)} volume={p.musicDucked ? (p.musicVolume ?? 1) : musicVolume} /> : null}
 
       {p.sfx?.whoosh && p.transitions.map((t) => (
         <Sequence key={`w${t}`} from={f(t + p.xfade / 2 - 0.27)} durationInFrames={f(0.6)}>
@@ -105,7 +114,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
-        <Caption key={ph.start} phrase={ph} keywords={p.keywords} />
+        <Caption key={ph.start} phrase={ph} keywords={p.keywords}
+          font={p.captionFont ?? '"Noto Sans Devanagari", sans-serif'}
+          top={p.captionTop ?? 1300} bottom={p.captionBottom ?? 280} size={p.captionSize ?? 80} />
       ))}
     </AbsoluteFill>
   );

@@ -27,11 +27,15 @@ pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 2nd run: music, SFX, 
 |---|---|---|
 | 1 | `01_find_cuts.py` | FFmpeg silencedetect → keeps speech with padding (`--min-gap`, `--pad`, `--noise`) |
 | 2 | `02_cut_and_transition.py` | Trims pieces, alternating 110% punch-in, 0.25 s cross-dissolves, fade in/out → `edited.mp4` + `timeline.json` |
+| 2b | `02b_level_voice.py` | Voice cleanup + levelling: high-pass, denoise, 5:1 compressor, dynaudnorm, limiter, fixed gain to -16 LUFS |
 | 3 | `03_transcribe_hindi.sh` | whisper.cpp `small` model, Hindi, Silero VAD, word timings |
 | 3b | `words_to_phrases.py` | Groups words into caption phrases, drops Whisper repeat-loops |
 | 4 | `04_make_music_sfx.py` | Generates original music (C-G-Am-F, 100 BPM) + whoosh/pop/shutter SFX |
-| 5 | `05_render_reel.sh` | Remotion `HindiReel`: video + word-by-word Hindi captions (keywords coloured) + ducked music + SFX, then loudness master to -14 LUFS |
+| 4b | `04b_duck_music.py` | Music matched to voice loudness, voice-driven ducking (-7 dB in pauses, -12 dB under speech), 0.35 s look-ahead, 0.4 s hold, max 20 dB/s down / 8 dB/s up, no jumps |
+| 5 | `05_render_reel.sh` | Remotion `HindiReel`: video + word-by-word captions in the lower third (keywords coloured) + levelled voice + ducked music + SFX, then two-pass linear loudness master to -14 LUFS |
+| - | `measure_loudness.py` | Loudness consistency report (integrated, speech-gated spread, short-term spread, largest 100 ms jump) |
 
+English subtitles: `pipeline/run_all.sh in.mp4 projects/x captions_en.json "Noto Sans"`.
 `captions.json`: `{"keywords": [...], "phrases": [{"start", "end", "text"}]}`, with times on the edited video. Edit the text and re-run step 5 only.
 Replace `public/audio/music.wav` with your own track if you prefer.
 Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Silero VAD (`models/download-vad-model.sh silero-v6.2.0`).
