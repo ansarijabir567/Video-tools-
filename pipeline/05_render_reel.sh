@@ -26,7 +26,7 @@ props = {"video": "edited.mp4", "duration": tl["duration"], "phrases": ph, "keyw
          "captionWeight": 800, "highlightColor": "#FFE14D",
          # Like / Subscribe / Follow banner at the top, in the caption-free stretch (CTA_START env to move it)
          "cta": {"start": float(os.environ.get("CTA_START", 23.0)), "duration": 5.5, "top": 130},
-         "sfxVolume": {"whoosh": 0.25, "pop": 0.3, "shutter": 0.18, "cta": 0.2}}
+         "sfxVolume": {"whoosh": 0.15, "pop": 0.3, "shutter": 0.18, "cta": 0.2}}
 json.dump(props, open(f"{P}/props.json", "w"), ensure_ascii=False, indent=1)
 PY
 cd "$R"

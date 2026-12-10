@@ -8,7 +8,7 @@ SRC="$1"; P="$2"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; S=/home/user/
 mkdir -p "$P"; cd "$P"
 [ -f source.mp4 ] || cp "$SRC" source.mp4
 python3 $S/01_find_cuts.py source.mp4 cuts.json
-python3 $S/02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json --lossless
+python3 $S/02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json --lossless --hard-cut-last "${HARD_CUTS:-0}"
 mkdir -p public/audio
 python3 $S/02b_level_voice.py edited.mp4 public/audio/voice.wav
 $S/03_transcribe_hindi.sh edited.mp4 words_raw

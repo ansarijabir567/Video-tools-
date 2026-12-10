@@ -47,4 +47,7 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 - Delivery default: 2-pass H.264 High 4.2 at 12 Mbps (max 16), AAC 320k, the best upload for YouTube Shorts, Instagram and Facebook Reels (~75 MB/min).
 - Captions: Poppins ExtraBold (`remotion/fonts`, SIL OFL), word being spoken in yellow (`highlightColor`); `keywordColor` is optional.
 - Like / Subscribe / Follow banner (`remotion/src/CallToAction.tsx`): top of frame, 5.5 s, generic icons; move with `CTA_START=30`.
-- SFX volumes in `05_render_reel.sh` → `sfxVolume` (whoosh 0.25, pop 0.3, shutter 0.18, CTA taps 0.2).
+- SFX volumes in `05_render_reel.sh` → `sfxVolume` (whoosh 0.15, pop 0.3, shutter 0.18, CTA taps 0.2).
+- Short pieces: `02_cut_and_transition.py --hard-cut-last 6` turns the last 6 joins into clean cuts (no dissolve, no whoosh).
+  Dissolving a punched-in shot into a normal one shows a double image, which looks like a glitch on quick cuts.
+  After changing cuts, `remap_captions.py old_timeline.json timeline.json captions*.json` moves caption times to match.

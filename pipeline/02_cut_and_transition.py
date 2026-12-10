@@ -19,6 +19,9 @@ ap.add_argument("--size", default="1080x1920")
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--grade", default="eq=contrast=1.12:saturation=1.3",
                 help="FFmpeg colour grade applied to the picture ('' = none). Default: +12%% contrast, +30%% saturation")
+ap.add_argument("--hard-cut-last", type=int, default=0,
+                help="make the last N joins clean hard cuts (no dissolve, no whoosh). Use where pieces are short:"
+                     " dissolving a zoomed and an unzoomed shot shows a double image")
 ap.add_argument("--lossless", action="store_true", help="lossless H.264 (qp 0) + ALAC audio intermediate")
 a = ap.parse_args()
 
@@ -41,10 +44,13 @@ for i, c in enumerate(cuts):
     timeline.append({"src_start": c["start"], "src_end": c["end"], "start": round(t, 3), "end": round(t + d, 3)})
     if i == 0:
         t += d; continue
-    offset = t - T                       # overlap the previous piece by T seconds
-    transitions.append(round(offset, 3))
-    f.append(f"[{vprev}][v{i}]xfade=transition={a.transition}:duration={T}:offset={offset:.3f}[vx{i}]")
-    f.append(f"[{aprev}][a{i}]acrossfade=d={T}:c1=tri:c2=tri[ax{i}]")
+    hard = i > n - 1 - a.hard_cut_last    # last N joins are hard cuts
+    vT = 1 / a.fps if hard else T        # 1-frame xfade == a clean cut
+    aT = 0.03 if hard else T             # tiny audio crossfade so the cut doesn't click
+    offset = t - vT                      # overlap the previous piece
+    transitions.append({"at": round(offset, 3), "type": "cut" if hard else "dissolve", "dur": round(vT, 3)})
+    f.append(f"[{vprev}][v{i}]xfade=transition={a.transition}:duration={vT:.4f}:offset={offset:.3f}[vx{i}]")
+    f.append(f"[{aprev}][a{i}]acrossfade=d={aT}:c1=tri:c2=tri[ax{i}]")
     vprev, aprev = f"vx{i}", f"ax{i}"
     timeline[-1]["start"] = round(offset, 3); timeline[-1]["end"] = round(offset + d, 3)
     t = offset + d
@@ -58,6 +64,9 @@ subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", a.src, "-filter
                 "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium"]
                + (["-qp", "0", "-g", str(a.fps), "-c:a", "alac"] if a.lossless else ["-crf", "16", "-c:a", "aac", "-b:a", "256k"])
                + ["-movflags", "+faststart", a.out], check=True)
-json.dump({"duration": round(total, 3), "fps": a.fps, "pieces": timeline, "transitions": transitions},
+json.dump({"duration": round(total, 3), "fps": a.fps, "pieces": timeline,
+           "transitions": [x["at"] for x in transitions if x["type"] == "dissolve"],   # where a whoosh goes
+           "joins": transitions},
           open(a.timeline, "w"), indent=1)
-print(f"edited video: {total:.2f}s, {n} pieces, {len(transitions)} transitions")
+print(f"edited video: {total:.2f}s, {n} pieces, {sum(x['type'] == 'dissolve' for x in transitions)} dissolves, "
+      f"{sum(x['type'] == 'cut' for x in transitions)} hard cuts")
