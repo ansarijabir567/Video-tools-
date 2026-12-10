@@ -56,7 +56,7 @@ f.append(f"[{aprev}]afade=t=in:st=0:d=0.2,afade=t=out:st={total-0.5:.3f}:d=0.5[a
 
 subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", a.src, "-filter_complex", ";".join(f),
                 "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium"]
-               + (["-qp", "0", "-c:a", "alac"] if a.lossless else ["-crf", "16", "-c:a", "aac", "-b:a", "256k"])
+               + (["-qp", "0", "-g", str(a.fps), "-c:a", "alac"] if a.lossless else ["-crf", "16", "-c:a", "aac", "-b:a", "256k"])
                + ["-movflags", "+faststart", a.out], check=True)
 json.dump({"duration": round(total, 3), "fps": a.fps, "pieces": timeline, "transitions": transitions},
           open(a.timeline, "w"), indent=1)

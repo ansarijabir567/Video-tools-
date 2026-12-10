@@ -1,4 +1,13 @@
 import React from 'react';
+import {loadFont} from '@remotion/fonts';
+import {CallToAction, ctaTapTimes} from './CallToAction';
+
+// Poppins (SIL Open Font License), loaded from the public dir: fonts/poppins-*.woff2
+for (const w of [700, 800, 900]) {
+  for (const sub of ['latin', 'devanagari']) {
+    loadFont({family: 'Poppins', url: staticFile(`fonts/poppins-${sub}-${w}-normal.woff2`), weight: String(w)});
+  }
+}
 import {AbsoluteFill, Audio, OffthreadVideo, Sequence, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig} from 'remotion';
 
@@ -22,6 +31,8 @@ export type ReelProps = {
   captionWeight?: number;
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
+  cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
+  sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
 };
 
 type Word = {text: string; start: number; end: number; key: boolean};
@@ -103,19 +114,27 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
       {p.sfx?.whoosh && p.transitions.map((t) => (
         <Sequence key={`w${t}`} from={f(t + p.xfade / 2 - 0.27)} durationInFrames={f(0.6)}>
-          <Audio src={staticFile(p.sfx!.whoosh!)} volume={0.35} />
+          <Audio src={staticFile(p.sfx!.whoosh!)} volume={p.sfxVolume?.whoosh ?? 0.35} />
         </Sequence>
       ))}
       {p.sfx?.pop && keyWordTimes.map((t) => (
         <Sequence key={`p${t}`} from={f(t)} durationInFrames={f(0.2)}>
-          <Audio src={staticFile(p.sfx!.pop!)} volume={0.3} />
+          <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.pop ?? 0.3} />
         </Sequence>
       ))}
       {p.sfx?.shutter && p.shutterAt !== undefined ? (
         <Sequence from={f(p.shutterAt)} durationInFrames={f(0.4)}>
-          <Audio src={staticFile(p.sfx.shutter)} volume={0.6} />
+          <Audio src={staticFile(p.sfx.shutter)} volume={p.sfxVolume?.shutter ?? 0.6} />
         </Sequence>
       ) : null}
+
+      {p.cta && p.sfx?.pop && ctaTapTimes(p.cta.start).map((t) => (
+        <Sequence key={`cta${t}`} from={f(t)} durationInFrames={f(0.2)}>
+          <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.cta ?? 0.2} />
+        </Sequence>
+      ))}
+      {p.cta ? <CallToAction start={p.cta.start} duration={p.cta.duration} top={p.cta.top}
+        font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (

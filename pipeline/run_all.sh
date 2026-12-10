@@ -4,7 +4,7 @@
 #   English subtitles: run_all.sh in.mp4 projects/x captions_en.json "Noto Sans"
 #   First run creates captions_auto.json from Whisper; copy/edit it to captions.json, then run again.
 set -euo pipefail
-SRC="$1"; P="$2"; CAP="${3:-captions.json}"; FONT="${4:-Noto Sans}"; S=/home/user/video-tools/pipeline
+SRC="$1"; P="$2"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; S=/home/user/video-tools/pipeline
 mkdir -p "$P"; cd "$P"
 [ -f source.mp4 ] || cp "$SRC" source.mp4
 python3 $S/01_find_cuts.py source.mp4 cuts.json

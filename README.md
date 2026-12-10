@@ -42,6 +42,9 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 
 ### Quality settings
 - Intermediates: lossless H.264 (qp 0, ALAC) → Remotion ProRes 422 HQ (PNG frames), so quality is not lost between steps.
-- Delivery: H.264 High 5.1, 50 Mbps (max 60), AAC 320k, BT.709 tags. Change with `VBITRATE=80M VMAX=100M`.
+- Archive-grade delivery: `VBITRATE=50M VMAX=60M`.
 - `MASTER=1` also writes `*_master.mov`: ProRes 422 HQ 10-bit + 24-bit PCM (~230 Mbps, for archiving/re-editing).
-- Captions: Noto Sans Bold, word being spoken in yellow (`highlightColor`); `keywordColor` is optional.
+- Delivery default: 2-pass H.264 High 4.2 at 12 Mbps (max 16), AAC 320k, the best upload for YouTube Shorts, Instagram and Facebook Reels (~75 MB/min).
+- Captions: Poppins ExtraBold (`remotion/fonts`, SIL OFL), word being spoken in yellow (`highlightColor`); `keywordColor` is optional.
+- Like / Subscribe / Follow banner (`remotion/src/CallToAction.tsx`): top of frame, 5.5 s, generic icons; move with `CTA_START=30`.
+- SFX volumes in `05_render_reel.sh` → `sfxVolume` (whoosh 0.25, pop 0.3, shutter 0.18, CTA taps 0.2).
