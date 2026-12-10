@@ -3,3 +3,8 @@ whisper.cpp/
 tests/
 hyperframes/card-test/renders/
 *.log
+# Personal footage and edit outputs stay local (repo is public)
+projects/
+*.tar.gz
+# HyperFrames per-render state
+.hyperframes/video-state.json
