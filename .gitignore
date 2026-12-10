@@ -7,4 +7,4 @@ hyperframes/card-test/renders/
 projects/
 *.tar.gz
 # HyperFrames per-render state
-.hyperframes/video-state.json
+**/.hyperframes/video-state.json
