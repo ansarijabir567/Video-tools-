@@ -22,6 +22,8 @@ export type ReelProps = {
   music?: string; musicVolume?: number; musicDuck?: number;
   sfx?: {whoosh?: string; pop?: string; shutter?: string};
   shutterAt?: number;
+  whooshAt?: number[];      // extra whoosh times (seconds), e.g. into highlights
+  popAt?: number[];         // extra pop times (seconds), e.g. when a label appears
   voice?: string;           // levelled voice track; if set, the video's own audio is muted
   musicDucked?: boolean;    // music file already has smooth ducking baked in -> play at constant volume
   captionFont?: string;
@@ -31,9 +33,34 @@ export type ReelProps = {
   captionWeight?: number;
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
-  captionStyle?: 'outline' | 'pill'; // 'pill': black box, white text, spoken word in a white box (zooms)
+  captionStyle?: 'outline' | 'pill';
+  labels?: Label[];         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
+};
+
+export type Label = {start: number; end: number; text: string; sub?: string; top: number;
+  bg?: string; color?: string; size?: number};
+
+const LabelCard: React.FC<{l: Label; font: string}> = ({l, font}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  if (t < l.start - 0.02 || t > l.end + 0.4) return null;
+  const enter = spring({frame: frame - Math.round(l.start * fps), fps, config: {damping: 11, stiffness: 150}});
+  const out = interpolate(t, [l.end, l.end + 0.35], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const float = Math.sin(t * 2.2) * 4;
+  const size = l.size ?? 58;
+  return (
+    <div style={{position: 'absolute', top: l.top, left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center',
+      opacity: Math.min(enter * 1.5, 1) * (1 - out),
+      transform: `translateY(${(1 - enter) * -60 + float - out * 40}px) scale(${0.7 + 0.3 * enter})`}}>
+      <div style={{fontFamily: font, fontWeight: 900, fontSize: size, color: l.color ?? '#111', background: l.bg ?? '#fff',
+        padding: '10px 34px', borderRadius: 26, boxShadow: '0 12px 30px rgba(0,0,0,0.35)', whiteSpace: 'nowrap'}}>{l.text}</div>
+      {l.sub ? <div style={{marginTop: 14, fontFamily: font, fontWeight: 800, fontSize: size * 0.72, color: '#fff',
+        background: 'rgba(0,0,0,0.82)', padding: '8px 26px', borderRadius: 22, whiteSpace: 'nowrap'}}>{l.sub}</div> : null}
+    </div>
+  );
 };
 
 type Word = {text: string; start: number; end: number; key: boolean};
@@ -93,7 +120,7 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phr
 
 // Black pill box at the bottom. The phrase slides up from below, words write themselves in one by one,
 // the spoken word sits in a white box and zooms a little, then the phrase slides down and to the side.
-const PillCaption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phrase, keywords, st}) => {
+const PillCaption: React.FC<{phrase: Phrase; keywords: string[]; st: Style; nextStart?: number}> = ({phrase, keywords, st, nextStart}) => {
   const {font, bottom, size, weight} = st;
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -101,7 +128,10 @@ const PillCaption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = (
   const words = toWords(phrase, keywords);
   if (frame < Math.round((phrase.start - 0.06) * fps)) return null;
   const enter = spring({frame: frame - Math.round((phrase.start - 0.05) * fps), fps, config: {damping: 15, stiffness: 140}});
-  const out = interpolate(t, [phrase.end - 0.05, phrase.end + 0.3], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  // Leave before the next phrase arrives, so two boxes never overlap.
+  const gone = Math.min(phrase.end + 0.3, (nextStart ?? Infinity) - 0.08);
+  const out = interpolate(t, [Math.min(phrase.end - 0.05, gone - 0.12), gone], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  if (t > gone) return null;
   const ease = out * out;
   return (
     <div style={{position: 'absolute', left: 40, right: 120, bottom, display: 'flex', justifyContent: 'center',
@@ -153,6 +183,16 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
           <Audio src={staticFile(p.sfx!.whoosh!)} volume={p.sfxVolume?.whoosh ?? 0.35} />
         </Sequence>
       ))}
+      {p.sfx?.whoosh && (p.whooshAt ?? []).map((t) => (
+        <Sequence key={`wa${t}`} from={f(t)} durationInFrames={f(0.7)}>
+          <Audio src={staticFile(p.sfx!.whoosh!)} volume={p.sfxVolume?.whoosh ?? 0.35} />
+        </Sequence>
+      ))}
+      {p.sfx?.pop && (p.popAt ?? []).map((t) => (
+        <Sequence key={`pa${t}`} from={f(t)} durationInFrames={f(0.25)}>
+          <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.pop ?? 0.3} />
+        </Sequence>
+      ))}
       {p.sfx?.pop && keyWordTimes.map((t) => (
         <Sequence key={`p${t}`} from={f(t)} durationInFrames={f(0.2)}>
           <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.pop ?? 0.3} />
@@ -172,9 +212,12 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
       {p.cta ? <CallToAction start={p.cta.start} duration={p.cta.duration} top={p.cta.top}
         font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
+      {(p.labels ?? []).map((l) => <LabelCard key={`l${l.start}`} l={l} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
+
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
-      {p.phrases.filter((ph) => now >= ph.start - 0.1 && now < ph.end + 0.35).map((ph) => React.createElement(
-        p.captionStyle === 'pill' ? PillCaption : Caption, {key: ph.start, phrase: ph, keywords: p.keywords, st: {
+      {p.phrases.map((ph, i) => ({ph, next: p.phrases[i + 1]?.start})).filter(({ph}) => now >= ph.start - 0.1 && now < ph.end + 0.35)
+        .map(({ph, next}) => React.createElement(
+        p.captionStyle === 'pill' ? PillCaption : Caption, {key: ph.start, phrase: ph, keywords: p.keywords, nextStart: next, st: {
           font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
           top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
           weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}}))}
