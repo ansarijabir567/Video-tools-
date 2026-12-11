@@ -35,7 +35,8 @@ export type ReelProps = {
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   captionStyle?: 'outline' | 'pill';
-  labels?: Label[];         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
+  labels?: Label[];
+  stickers?: Sticker[];     // fun emoji / meme stickers that pop in with a wobble         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
 };
@@ -61,6 +62,27 @@ const LabelCard: React.FC<{l: Label; font: string}> = ({l, font}) => {
       {l.sub ? <div style={{marginTop: 14, fontFamily: font, fontWeight: 800, fontSize: size * 0.72, color: '#fff',
         background: 'rgba(0,0,0,0.82)', padding: '8px 26px', borderRadius: 22, whiteSpace: 'nowrap'}}>{l.sub}</div> : null}
     </div>
+  );
+};
+
+export type Sticker = {start: number; end: number; text: string; x: number; y: number; size?: number; rotate?: number; bg?: string};
+
+const StickerPop: React.FC<{s: Sticker; font: string}> = ({s, font}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  if (t < s.start || t > s.end + 0.3) return null;
+  const local = frame - Math.round(s.start * fps);
+  const pop = spring({frame: local, fps, config: {damping: 7, stiffness: 180}});
+  const out = interpolate(t, [s.end, s.end + 0.25], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const wob = Math.sin(local / 3.2) * 6 * Math.exp(-local / 25);
+  const size = s.size ?? 54;
+  return (
+    <div style={{position: 'absolute', left: s.x, top: s.y, transform: `translate(-50%,-50%) scale(${pop * (1 - out)}) rotate(${(s.rotate ?? -6) + wob}deg)`,
+      fontFamily: font, fontWeight: 900, fontSize: size, whiteSpace: 'nowrap', color: '#111',
+      background: s.bg ?? (s.text.match(/[A-Za-z]/) ? '#fff' : 'transparent'), padding: s.text.match(/[A-Za-z]/) ? '8px 24px' : 0,
+      borderRadius: 22, boxShadow: s.text.match(/[A-Za-z]/) ? '0 10px 24px rgba(0,0,0,0.35)' : 'none',
+      filter: s.text.match(/[A-Za-z]/) ? 'none' : 'drop-shadow(0 8px 12px rgba(0,0,0,0.35))'}}>{s.text}</div>
   );
 };
 
@@ -214,6 +236,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
       {p.cta ? <CallToAction start={p.cta.start} duration={p.cta.duration} top={p.cta.top}
         font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
+      {(p.stickers ?? []).map((st) => <StickerPop key={`s${st.start}`} s={st} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
       {(p.labels ?? []).map((l) => <LabelCard key={`l${l.start}`} l={l} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
