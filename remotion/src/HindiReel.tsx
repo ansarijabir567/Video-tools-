@@ -31,6 +31,7 @@ export type ReelProps = {
   captionWeight?: number;
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
+  captionStyle?: 'outline' | 'pill'; // 'pill': black box, white text, spoken word in a white box (zooms)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
 };
@@ -90,6 +91,41 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phr
   );
 };
 
+// Black pill box at the bottom. The phrase slides up from below, words write themselves in one by one,
+// the spoken word sits in a white box and zooms a little, then the phrase slides down and to the side.
+const PillCaption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phrase, keywords, st}) => {
+  const {font, bottom, size, weight} = st;
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  const words = toWords(phrase, keywords);
+  if (frame < Math.round((phrase.start - 0.06) * fps)) return null;
+  const enter = spring({frame: frame - Math.round((phrase.start - 0.05) * fps), fps, config: {damping: 15, stiffness: 140}});
+  const out = interpolate(t, [phrase.end - 0.05, phrase.end + 0.3], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const ease = out * out;
+  return (
+    <div style={{position: 'absolute', left: 40, right: 120, bottom, display: 'flex', justifyContent: 'center',
+      opacity: Math.min(enter * 1.4, 1) * (1 - ease),
+      transform: `translate(${ease * 90}px, ${(1 - enter) * 140 + ease * 70}px) scale(${0.94 + 0.06 * enter - 0.06 * ease}) rotate(${ease * 3}deg)`}}>
+      <div style={{background: 'rgba(0,0,0,0.82)', borderRadius: 30, padding: '14px 22px', display: 'flex', flexWrap: 'wrap',
+        justifyContent: 'center', alignItems: 'center', columnGap: 4, rowGap: 6, boxShadow: '0 10px 30px rgba(0,0,0,0.35)'}}>
+        {words.filter((w) => frame >= Math.round((w.start - 0.06) * fps)).map((w) => {
+          const local = frame - Math.round((w.start - 0.06) * fps);
+          const appear = spring({frame: local, fps, config: {damping: 12, stiffness: 200}});
+          const active = t >= w.start && t < w.end + 0.04;
+          const zoom = active ? 1 + 0.16 * spring({frame: local, fps, config: {damping: 10, stiffness: 260}}) : 1;
+          return (
+            <span key={w.start} style={{fontFamily: font, fontWeight: weight, fontSize: size, lineHeight: 1.25,
+              color: active ? '#000' : '#fff', background: active ? '#fff' : 'transparent', borderRadius: 16,
+              padding: '2px 14px', display: 'inline-block', position: 'relative', zIndex: active ? 2 : 1,
+              whiteSpace: 'nowrap', opacity: appear, transform: `translateY(${(1 - appear) * 22}px) scale(${zoom})`}}>{w.text}</span>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 export const HindiReel: React.FC<ReelProps> = (p) => {
   const {fps} = useVideoConfig();
   const now = useCurrentFrame() / fps;
@@ -137,12 +173,11 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
-      {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
-        <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
+      {p.phrases.filter((ph) => now >= ph.start - 0.1 && now < ph.end + 0.35).map((ph) => React.createElement(
+        p.captionStyle === 'pill' ? PillCaption : Caption, {key: ph.start, phrase: ph, keywords: p.keywords, st: {
           font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
           top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
-          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}} />
-      ))}
+          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}}))}
     </AbsoluteFill>
   );
 };
