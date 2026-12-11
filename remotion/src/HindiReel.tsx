@@ -38,6 +38,7 @@ export type ReelProps = {
   captionStyle?: 'outline' | 'pill';
   labels?: Label[];
   stickers?: Sticker[];
+  progressBar?: boolean;    // thin bar at the top that fills up until the outro (keeps people watching)
   outro?: {start: number; photo: string; channel: string; caption?: string}; // hand-made end card after the video     // fun emoji / meme stickers that pop in with a wobble         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
@@ -243,6 +244,13 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
       {(p.stickers ?? []).map((st) => <StickerPop key={`s${st.start}`} s={st} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
       {(p.labels ?? []).map((l) => <LabelCard key={`l${l.start}`} l={l} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
 
+      {p.progressBar && now < (p.outro?.start ?? p.duration) ? (
+        <div style={{position: 'absolute', top: 0, left: 0, right: 0, height: 12, background: 'rgba(0,0,0,0.25)'}}>
+          <div style={{height: '100%', width: `${(now / (p.outro?.start ?? p.duration)) * 100}%`,
+            background: 'linear-gradient(90deg,#FF5C7A,#FFE14D,#4CD964)', borderRadius: '0 6px 6px 0',
+            boxShadow: '0 0 10px rgba(255,225,77,0.7)'}} />
+        </div>
+      ) : null}
       {p.outro ? <Outro start={p.outro.start} photo={p.outro.photo} channel={p.outro.channel} caption={p.outro.caption}
         font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
