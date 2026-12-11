@@ -1,6 +1,7 @@
 import React from 'react';
 import {loadFont} from '@remotion/fonts';
 import {CallToAction, ctaTapTimes} from './CallToAction';
+import {Outro} from './Outro';
 
 // Poppins (SIL Open Font License), loaded from the public dir: fonts/poppins-*.woff2
 for (const w of [700, 800, 900]) {
@@ -36,7 +37,8 @@ export type ReelProps = {
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   captionStyle?: 'outline' | 'pill';
   labels?: Label[];
-  stickers?: Sticker[];     // fun emoji / meme stickers that pop in with a wobble         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
+  stickers?: Sticker[];
+  outro?: {start: number; photo: string; channel: string; caption?: string}; // hand-made end card after the video     // fun emoji / meme stickers that pop in with a wobble         // title / product labels: pop in, gently float, slide away // 'pill': black box, white text, spoken word in a white box (zooms)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
 };
@@ -198,7 +200,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
-      <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
+      {p.outro ? (
+        <Sequence durationInFrames={f(p.outro.start)}><OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} /></Sequence>
+      ) : <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />}
       {p.voice ? <Audio src={staticFile(p.voice)} /> : null}
       {p.music ? <Audio src={staticFile(p.music)} volume={p.musicDucked ? (p.musicVolume ?? 1) : musicVolume} /> : null}
 
@@ -238,6 +242,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
       {(p.stickers ?? []).map((st) => <StickerPop key={`s${st.start}`} s={st} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
       {(p.labels ?? []).map((l) => <LabelCard key={`l${l.start}`} l={l} font={p.captionFont ?? 'Poppins, sans-serif'} />)}
+
+      {p.outro ? <Outro start={p.outro.start} photo={p.outro.photo} channel={p.outro.channel} caption={p.outro.caption}
+        font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.map((ph, i) => ({ph, next: p.phrases[i + 1]?.start})).filter(({ph}) => now >= ph.start - 0.1 && now < ph.end + 0.35)
