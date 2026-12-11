@@ -11,7 +11,8 @@ for (const w of [700, 800, 900]) {
 import {AbsoluteFill, Audio, OffthreadVideo, Sequence, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig} from 'remotion';
 
-export type Phrase = {start: number; end: number; text: string; check?: boolean};
+export type Phrase = {start: number; end: number; text: string; check?: boolean;
+  words?: {text: string; start: number; end: number}[]}; // optional exact word times
 export type ReelProps = {
   video: string;            // file in the public dir
   duration: number;         // seconds
@@ -67,6 +68,7 @@ type Word = {text: string; start: number; end: number; key: boolean};
 
 // Split a phrase into words and spread its time across them by length.
 const toWords = (p: Phrase, keywords: string[]): Word[] => {
+  if (p.words?.length) return p.words.map((w) => ({...w, key: false}));
   const parts = p.text.split(/\s+/).filter(Boolean);
   const weights = parts.map((w) => Math.max(2, [...w].length));
   const total = weights.reduce((x, y) => x + y, 0);
