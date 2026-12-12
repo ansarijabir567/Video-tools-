@@ -2,6 +2,12 @@ import React from 'react';
 import {Composition} from 'remotion';
 import {KineticCaptions, CaptionProps} from './KineticCaptions';
 import {HindiReel, ReelProps} from './HindiReel';
+import {DTitle, DDivide, DTimeline, DPillars, DClock, DChat, DSteps, DEnd} from './DeemakGfx';
+
+const GFX: [string, React.FC, number][] = [
+  ['DTitle', DTitle, 4], ['DDivide', DDivide, 3.5], ['DTimeline', DTimeline, 9], ['DPillars', DPillars, 6],
+  ['DClock', DClock, 4], ['DChat', DChat, 5.5], ['DSteps', DSteps, 9], ['DEnd', DEnd, 9],
+];
 
 const FPS = 30;
 const sample: CaptionProps = {
@@ -40,5 +46,8 @@ export const RemotionRoot: React.FC = () => (
     defaultProps={{video: 'edited.mp4', duration: 10, phrases: [], keywords: [], transitions: [], xfade: 0.25} as ReelProps}
     calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
   />
+  {GFX.map(([id, C, sec]) => (
+    <Composition key={id} id={id} component={C} fps={FPS} width={1920} height={1080} durationInFrames={Math.round(sec * FPS)} />
+  ))}
   </>
 );
