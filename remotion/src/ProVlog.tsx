@@ -12,7 +12,7 @@ for (const w of [700, 800, 900]) {
 }
 
 export type Chapter = {start: number; end: number; kicker: string; title: string; top?: number};
-export type Cap = {start: number; end: number; text: string; hl?: string}; // hl: word to colour
+export type Cap = {start: number; end: number; text: string; hl?: string; bottom?: number}; // hl: word to colour
 export type Tag = {start: number; end: number; text: string};
 export type ProVlogProps = {
   video: string; duration: number; audio?: string;
@@ -63,7 +63,7 @@ const Caption: React.FC<{c: Cap; accent: string}> = ({c, accent}) => {
   const s = spring({frame: frame - Math.round(c.start * fps), fps, config: {damping: 12, stiffness: 220}});
   const words = c.text.split(' ');
   return (
-    <div style={{position: 'absolute', bottom: 430, left: 60, right: 60, textAlign: 'center',
+    <div style={{position: 'absolute', bottom: c.bottom ?? 430, left: 60, right: 60, textAlign: 'center',
       transform: `scale(${0.85 + 0.15 * s})`, opacity: s}}>
       <span style={{fontFamily: FONT, fontWeight: 800, fontSize: 74, lineHeight: 1.2, color: 'white',
         textShadow: '0 0 4px rgba(0,0,0,0.9), 0 4px 18px rgba(0,0,0,0.8)', WebkitTextStroke: '2px rgba(0,0,0,0.55)',
