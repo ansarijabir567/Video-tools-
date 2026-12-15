@@ -21,6 +21,7 @@ export type ProVlogProps = {
   sfx: {t: number; src: string; vol: number}[];
   end?: {start: number; channel: string; line: string};
   accent?: string;
+  clean?: boolean; // no vignette / grain (bright, fresh look)
 };
 
 const FONT = 'Poppins, "Noto Sans Devanagari", sans-serif';
@@ -147,8 +148,8 @@ export const ProVlog: React.FC<ProVlogProps> = (p) => {
       {p.sfx.map((s, i) => (
         <Sequence key={i} from={f(s.t)} durationInFrames={f(2.5)}><Audio src={staticFile(s.src)} volume={s.vol} /></Sequence>
       ))}
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)'}} />
-      <Grain />
+      {p.clean ? null : <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)'}} />}
+      {p.clean ? null : <Grain />}
       <div style={{position: 'absolute', top: 0, left: 0, right: 0, height: 210 * box, background: 'black'}} />
       <div style={{position: 'absolute', bottom: 0, left: 0, right: 0, height: 210 * box, background: 'black'}} />
       {p.tags.map((g) => <LocTag key={g.start} g={g} />)}
