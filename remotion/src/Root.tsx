@@ -2,6 +2,7 @@ import React from 'react';
 import {Composition} from 'remotion';
 import {KineticCaptions, CaptionProps} from './KineticCaptions';
 import {HindiReel, ReelProps} from './HindiReel';
+import {ProVlog, ProVlogProps} from './ProVlog';
 import {DTitle, DDivide, DTimeline, DPillars, DClock, DChat, DSteps, DEnd} from './DeemakGfx';
 
 const GFX: [string, React.FC, number][] = [
@@ -44,6 +45,16 @@ export const RemotionRoot: React.FC = () => (
     height={1920}
     durationInFrames={300}
     defaultProps={{video: 'edited.mp4', duration: 10, phrases: [], keywords: [], transitions: [], xfade: 0.25} as ReelProps}
+    calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
+  />
+  <Composition
+    id="ProVlog"
+    component={ProVlog}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={300}
+    defaultProps={{video: 'edited.mp4', duration: 10, chapters: [], captions: [], tags: [], flashes: [], sfx: []} as ProVlogProps}
     calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
   />
   {GFX.map(([id, C, sec]) => (
