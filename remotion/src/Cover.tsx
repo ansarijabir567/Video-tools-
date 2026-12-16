@@ -10,6 +10,8 @@ export type CoverProps = {
   label?: string;             // yellow label with an arrow
   target?: {x: number; y: number; r: number}; // what the circle + arrow point at
   channel?: string;
+  subject?: string;           // cut-out of the person (transparent PNG), drawn in front of the moon/bats
+  outline?: string;           // matching outline/glow PNG
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -28,7 +30,7 @@ const Gold: React.FC<{text: string; size: number; width: number; id: string}> = 
   </svg>
 );
 
-export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target, channel}) => {
+export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target, channel, subject, outline}) => {
   const tg = target ?? {x: 900, y: 880, r: 150};
   return (
     <AbsoluteFill style={{backgroundColor: '#000', overflow: 'hidden'}}>
@@ -53,6 +55,11 @@ export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target,
           background: 'radial-gradient(ellipse, #fff 0%, #ff2a2a 35%, rgba(255,0,0,0) 75%)', boxShadow: '0 0 34px 12px rgba(255,0,0,0.55)',
           transform: `rotate(${i ? -12 : 12}deg)`}} />
       ))}
+      {/* backlight behind the subject */}
+      {subject ? <AbsoluteFill style={{background: 'radial-gradient(ellipse 42% 30% at 52% 40%, rgba(170,60,255,0.55), rgba(90,20,160,0.25) 55%, rgba(0,0,0,0) 75%)', mixBlendMode: 'screen'}} /> : null}
+      {outline ? <Img src={staticFile(outline)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920}} /> : null}
+      {subject ? <Img src={staticFile(subject)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920}} /> : null}
+      {subject ? <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,10,0) 66%, rgba(0,0,10,0.75) 80%, rgba(0,0,10,0.95) 100%)'}} /> : null}
       {/* ghost peeking from the left edge */}
       <div style={{position: 'absolute', left: -70, top: 1150, transform: 'rotate(14deg)', filter: 'drop-shadow(0 0 26px rgba(180,220,255,0.75))'}}>
         <svg width="250" height="300" viewBox="0 0 320 380">
