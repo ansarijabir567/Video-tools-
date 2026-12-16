@@ -1,8 +1,9 @@
 import React from 'react';
-import {Composition} from 'remotion';
+import {Composition, Still} from 'remotion';
 import {KineticCaptions, CaptionProps} from './KineticCaptions';
 import {HindiReel, ReelProps} from './HindiReel';
 import {GhostStory, GhostProps} from './GhostStory';
+import {Cover, CoverProps} from './Cover';
 
 const FPS = 30;
 const sample: CaptionProps = {
@@ -52,5 +53,7 @@ export const RemotionRoot: React.FC = () => (
       title: 'भूत वाली कहानी', titleEnd: 3} as GhostProps}
     calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
   />
+  <Still id="Cover" component={Cover} width={1080} height={1920}
+    defaultProps={{image: 'cover_base.jpg', title: 'भूत वाली कहानी', shout: 'डर जाओगे!'} as CoverProps} />
   </>
 );
