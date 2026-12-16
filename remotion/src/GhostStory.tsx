@@ -121,10 +121,21 @@ const Hook: React.FC<{end: number; text: string; big?: string; rec?: string}> = 
             transform: `translateY(${(1 - pop) * -30}px)`, textShadow: '0 4px 14px #000, 0 0 2px #000'}}>{text}</div>
           <div style={{position: 'relative', display: 'inline-block', marginTop: 18,
             transform: `scale(${0.2 + 0.8 * spring({frame: frame - 10, fps, config: {damping: 13, stiffness: 190}})}) rotate(-3deg)`}}>
-            <span style={{fontFamily: font, fontWeight: 900, fontSize: 150, lineHeight: 1.2,
-              background: `linear-gradient(100deg, #8a5a00 0%, #FFD24D 20%, #FFF7C2 ${32 + ((frame * 3) % 120) - 40}%, #FFC21A 50%, #B8860B 75%, #FFE27A 100%)`,
-              WebkitBackgroundClip: 'text', color: 'transparent',
-              filter: 'drop-shadow(0 8px 0 #3a1d00) drop-shadow(0 0 24px rgba(255,190,40,0.65))'}}>{big}</span>
+            <svg width="1020" height="220" viewBox="0 0 1020 220" style={{overflow: 'visible',
+              filter: 'drop-shadow(0 8px 0 #3a1d00) drop-shadow(0 0 24px rgba(255,190,40,0.65))'}}>
+              <defs>
+                <linearGradient id="goldHook" x1="0" y1="0" x2="1" y2="0.35">
+                  <stop offset="0" stopColor="#9a6400" />
+                  <stop offset="0.2" stopColor="#FFD24D" />
+                  <stop offset={Math.min(0.95, Math.max(0.05, ((frame * 2.5) % 140 - 20) / 100))} stopColor="#FFF8D0" />
+                  <stop offset="0.6" stopColor="#FFC21A" />
+                  <stop offset="0.85" stopColor="#B8860B" />
+                  <stop offset="1" stopColor="#FFE27A" />
+                </linearGradient>
+              </defs>
+              <text x="510" y="165" textAnchor="middle" fontFamily={font} fontWeight={900} fontSize={150}
+                fill="url(#goldHook)" stroke="#4a2600" strokeWidth={5} paintOrder="stroke">{big}</text>
+            </svg>
           </div>
         </div>
       ) : (
