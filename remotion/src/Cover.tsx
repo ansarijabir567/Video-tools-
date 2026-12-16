@@ -12,8 +12,8 @@ export type CoverProps = {
   channel?: string;
   subject?: string;           // cut-out of the person (transparent PNG), drawn in front of the moon/bats
   outline?: string;           // matching outline/glow PNG
-  shoutColor?: string;        // colour of the shout line (default red)
-  shoutGlow?: string;         // its glow colour
+  shoutColor?: string;        // top colour of the shout line (default red)
+  shoutGlow?: string;         // bottom colour of its gradient (default dark red)
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -89,10 +89,19 @@ export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target,
       <div style={{position: 'absolute', top: 245, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
         <Gold text={title} size={128} width={1000} id="gT" />
       </div>
-      {/* shout */}
-      <div style={{position: 'absolute', top: 1440, left: 0, right: 0, textAlign: 'center', transform: 'rotate(-3deg)'}}>
-        <span style={{fontFamily: font, fontWeight: 900, fontSize: 170, color: shoutColor ?? '#FF2B2B',
-          textShadow: `0 0 40px ${shoutGlow ?? 'rgba(255,0,0,0.85)'}, 0 12px 0 #000, 6px 0 0 rgba(0,255,255,0.35), -6px 0 0 rgba(255,0,80,0.4)`}}>{shout}</span>
+      {/* shout: solid colour, thick black outline, hard black drop shadow */}
+      <div style={{position: 'absolute', top: 1440, left: 0, right: 0, display: 'flex', justifyContent: 'center', transform: 'rotate(-3deg)'}}>
+        <svg width="1060" height="240" viewBox="0 0 1060 240" style={{overflow: 'visible',
+          filter: 'drop-shadow(0 14px 0 #000) drop-shadow(0 18px 22px rgba(0,0,0,0.75))'}}>
+          <defs>
+            <linearGradient id="shoutFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={shoutColor ?? '#FF3B30'} />
+              <stop offset="1" stopColor={shoutGlow ?? '#C80000'} />
+            </linearGradient>
+          </defs>
+          <text x="530" y="185" textAnchor="middle" fontFamily={font} fontWeight={900} fontSize={170}
+            fill="url(#shoutFill)" stroke="#000" strokeWidth={16} strokeLinejoin="round" paintOrder="stroke">{shout}</text>
+        </svg>
       </div>
       {channel ? (
         <div style={{position: 'absolute', top: 1760, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
