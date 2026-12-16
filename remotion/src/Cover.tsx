@@ -12,6 +12,8 @@ export type CoverProps = {
   channel?: string;
   subject?: string;           // cut-out of the person (transparent PNG), drawn in front of the moon/bats
   outline?: string;           // matching outline/glow PNG
+  shoutColor?: string;        // colour of the shout line (default red)
+  shoutGlow?: string;         // its glow colour
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -30,7 +32,7 @@ const Gold: React.FC<{text: string; size: number; width: number; id: string}> = 
   </svg>
 );
 
-export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target, channel, subject, outline}) => {
+export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target, channel, subject, outline, shoutColor, shoutGlow}) => {
   const tg = target ?? {x: 900, y: 880, r: 150};
   return (
     <AbsoluteFill style={{backgroundColor: '#000', overflow: 'hidden'}}>
@@ -89,8 +91,8 @@ export const Cover: React.FC<CoverProps> = ({image, title, shout, label, target,
       </div>
       {/* shout */}
       <div style={{position: 'absolute', top: 1440, left: 0, right: 0, textAlign: 'center', transform: 'rotate(-3deg)'}}>
-        <span style={{fontFamily: font, fontWeight: 900, fontSize: 170, color: '#FF2B2B',
-          textShadow: '0 0 40px rgba(255,0,0,0.85), 0 12px 0 #000, 6px 0 0 rgba(0,255,255,0.35), -6px 0 0 rgba(255,0,80,0.4)'}}>{shout}</span>
+        <span style={{fontFamily: font, fontWeight: 900, fontSize: 170, color: shoutColor ?? '#FF2B2B',
+          textShadow: `0 0 40px ${shoutGlow ?? 'rgba(255,0,0,0.85)'}, 0 12px 0 #000, 6px 0 0 rgba(0,255,255,0.35), -6px 0 0 rgba(255,0,80,0.4)`}}>{shout}</span>
       </div>
       {channel ? (
         <div style={{position: 'absolute', top: 1760, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
