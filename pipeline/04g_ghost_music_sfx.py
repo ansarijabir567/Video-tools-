@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Step 4 (horror variant) - original spooky score + sound effects for scary-story reels.
 Music: low D-minor drone with slow tremolo, swept wind, and a sparse detuned music-box tune.
-SFX:   creak (door), payal (anklet bells), heartbeat (2 beats), hit (scare boom),
+SFX:   rewind (VHS tape scrub, 0.6 s), thunder, creak (door), payal (anklet bells), heartbeat (2 beats), hit (scare boom),
        buzz (flickering light), riser (tension swell, 3 s), sting (ending chord).
 Everything is synthesised here, so there are no licence issues.
 Usage: 04g_ghost_music_sfx.py OUT_DIR DURATION_SECONDS [--seed 13]
-Writes OUT_DIR/music.wav + OUT_DIR/{creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
+Writes OUT_DIR/music.wav + OUT_DIR/{rewind,thunder,creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
 """
 import argparse, os, wave
 import numpy as np
@@ -64,7 +64,7 @@ def reverb(x, wet=0.35, decay=1.8):
 # ---------------- music ----------------
 D = a.duration + 3
 t = t_(D); n = len(t)
-fade = np.minimum(1, t / 3) * np.minimum(1, (D - t) / 2.5)
+fade = np.minimum(1, t / 0.6) * np.minimum(1, (D - t) / 2.5)
 # drone: D2 + A2 + a slightly sour Eb3 that comes and goes
 drone = (np.sin(2 * np.pi * hz(38) * t) + 0.6 * np.sin(2 * np.pi * hz(38) * 1.003 * t)
          + 0.45 * np.sin(2 * np.pi * hz(45) * t) + 0.25 * np.sign(np.sin(2 * np.pi * hz(38) * 0.5 * t)) * 0.3)
@@ -81,7 +81,7 @@ box = np.zeros(n)
 step = 0.75
 for i in range(int(D / step)):
     m = tune[i % len(tune)]
-    if m is None or i * step < 3.5: continue
+    if m is None or i * step < 1.5: continue
     s = int(i * step * SR); seg = t_(2.2); f0 = hz(m) * (1 + 0.004 * np.sin(i))
     note = (np.sin(2 * np.pi * f0 * seg) + 0.3 * np.sin(2 * np.pi * f0 * 2.76 * seg) * np.exp(-seg * 9)
             + 0.12 * np.sin(2 * np.pi * f0 * 5.4 * seg) * np.exp(-seg * 20)) * env(len(seg), 0.002, 0.55)
@@ -145,4 +145,17 @@ s_ = t_(3.5)
 sting = sum(np.sin(2 * np.pi * hz(m) * s_) for m in (38, 50, 53, 57)) * env(len(s_), 0.01, 1.1)
 sting += 0.3 * sum(np.sin(2 * np.pi * hz(m) * s_) for m in (93, 94)) * env(len(s_), 0.05, 1.5)
 save("sting.wav", reverb(sting, 0.45, 3))
-print(f"music + 7 SFX -> {a.out}")
+# rewind: VHS tape scrub - warbling, falling squeal over hiss
+w = t_(0.6)
+fw = 2400 * np.exp(-w * 2.2) + 400 + 300 * np.sin(2 * np.pi * 23 * w)
+squeal = np.sin(2 * np.pi * np.cumsum(fw) / SR) * 0.6 + np.sin(2 * np.pi * np.cumsum(fw * 1.5) / SR) * 0.3
+hiss = bandpass(rng.standard_normal(len(w)), 1500, 7000) * 0.5
+save("rewind.wav", (squeal + hiss) * env(len(w), 0.01, 0.5) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 31 * w))))
+
+# thunder: crack + long rolling rumble
+th = t_(4.0)
+crack = bandpass(rng.standard_normal(len(th)), 400, 6000) * env(len(th), 0.002, 0.08)
+roll = lowpass(rng.standard_normal(len(th)), 140 + 100 * np.exp(-th)) * env(len(th), 0.15, 1.4)
+roll *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 1.7 * th))
+save("thunder.wav", reverb(0.7 * crack + 3.0 * roll, 0.35, 2.5))
+print(f"music + 9 SFX -> {a.out}")
