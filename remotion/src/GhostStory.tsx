@@ -17,6 +17,7 @@ export type GhostProps = ReelProps & {
   scareText?: string;                                    // giant glitch word on each scare
   eyes?: {x: number; y: number};                         // red eyes that show in the dark during flickers
   grain?: boolean;                                       // film grain + drifting dust
+  ghostPeek?: {at: number; dur: number};                 // cartoon ghost peeks in from the right edge
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -83,7 +84,7 @@ const Hook: React.FC<{end: number; text: string; rec?: string}> = ({end, text, r
   const t = frame / fps;
   if (t >= end) return null;
   const blink = Math.floor(t * 2) % 2 === 0;
-  const pop = spring({frame: frame - 8, fps, config: {damping: 9, stiffness: 180}});
+  const pop = spring({frame: frame + 4, fps, config: {damping: 9, stiffness: 180}});
   const jitter = (rnd(frame) - 0.5) * 6;
   const c = '#F4F4F4';
   const corner = (pos: React.CSSProperties) => <div style={{position: 'absolute', width: 90, height: 90, borderColor: c, borderStyle: 'solid', borderWidth: 0, ...pos}} />;
@@ -183,6 +184,36 @@ const Grain: React.FC = () => {
   );
 };
 
+// cute cartoon ghost that slides in from the right edge, bobs, then ducks back out
+const GhostPeek: React.FC<{at: number; dur: number}> = ({at, dur}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const k = frame / fps - at;
+  if (k < 0 || k > dur) return null;
+  const inS = spring({frame: frame - Math.round(at * fps), fps, config: {damping: 11, stiffness: 120}});
+  const outS = interpolate(k, [dur - 0.35, dur], [0, 1], clamp);
+  const x = 1080 - 300 * inS + 360 * outS;
+  const bob = Math.sin(k * 6) * 14;
+  const tilt = -14 + Math.sin(k * 4) * 5;
+  const blink = (k % 1.3) > 1.2;
+  return (
+    <div style={{position: 'absolute', left: x, top: 470 + bob, transform: `rotate(${tilt}deg)`,
+      filter: 'drop-shadow(0 0 24px rgba(180,220,255,0.7))', opacity: 0.93}}>
+      <svg width="320" height="380" viewBox="0 0 320 380">
+        <path d="M160 10 C70 10 20 80 20 170 L20 330 Q45 300 70 330 Q95 360 120 330 Q145 300 170 330 Q195 360 220 330 Q245 300 270 330 Q290 350 300 330 L300 170 C300 80 250 10 160 10 Z"
+          fill="#F4F8FF" />
+        <ellipse cx="115" cy="150" rx="22" ry={blink ? 3 : 30} fill="#111" />
+        <ellipse cx="200" cy="150" rx="22" ry={blink ? 3 : 30} fill="#111" />
+        <ellipse cx="160" cy="230" rx="28" ry="36" fill="#111" />
+        <ellipse cx="85" cy="200" rx="18" ry="10" fill="#FFB3C1" opacity="0.7" />
+        <ellipse cx="235" cy="200" rx="18" ry="10" fill="#FFB3C1" opacity="0.7" />
+      </svg>
+      <div style={{position: 'absolute', left: 30, top: -110, fontFamily: font, fontWeight: 900, fontSize: 90,
+        color: '#fff', transform: `rotate(${-tilt - 8}deg) scale(${inS})`, textShadow: '0 0 20px rgba(0,0,0,0.9), 0 6px 0 #000'}}>बू!</div>
+    </div>
+  );
+};
+
 export const GhostStory: React.FC<GhostProps> = (p) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -233,6 +264,7 @@ export const GhostStory: React.FC<GhostProps> = (p) => {
       {p.rewind ? <Rewind {...p.rewind} /> : null}
       {p.scareText ? (p.scares ?? []).map((s) => <ScareWord key={s} at={s} text={p.scareText!} />) : null}
       <TitleCard title={p.title} subtitle={p.subtitle} start={p.titleStart ?? 0} end={p.titleEnd} />
+      {p.ghostPeek ? <GhostPeek {...p.ghostPeek} /> : null}
       {p.endCard ? <EndCard {...p.endCard} /> : null}
       {(p.cues ?? []).map((c, i) => (
         <Sequence key={`c${i}`} from={f(c.at)}>

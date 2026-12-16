@@ -7,6 +7,7 @@ Writes the edited video plus timeline.json (where each piece and each transition
 lands on the new timeline; used for sound effects).
 - Colour grade (contrast + saturation) on the picture only, so captions added later stay clean.
 Usage: 02_cut_and_transition.py source.mp4 cuts.json edited.mp4 timeline.json [--xfade 0.25] [--zoom 1.1] [--grade FILTER] [--lossless]
+       [--hard-cut-last N] [--fade-in 0]   (hard cuts are joined with concat; pieces are snapped to whole frames)
 """
 import argparse, json, subprocess
 
@@ -22,11 +23,14 @@ ap.add_argument("--grade", default="eq=contrast=1.12:saturation=1.3",
 ap.add_argument("--hard-cut-last", type=int, default=0,
                 help="make the last N joins clean hard cuts (no dissolve, no whoosh). Use where pieces are short:"
                      " dissolving a zoomed and an unzoomed shot shows a double image")
+ap.add_argument("--fade-in", type=float, default=0.4, help="fade from black at the start (s); 0 = start on a full frame (for hooks)")
 ap.add_argument("--lossless", action="store_true", help="lossless H.264 (qp 0) + ALAC audio intermediate")
 a = ap.parse_args()
 
 W, H = map(int, a.size.split("x"))
 cuts = json.load(open(a.cuts))
+for c in cuts:   # whole frames per piece, so picture and sound stay in sync across many cuts
+    c["end"] = round(c["start"] + round((c["end"] - c["start"]) * a.fps) / a.fps, 4)
 T, n = a.xfade, len(cuts)
 f = []
 for i, c in enumerate(cuts):
@@ -45,20 +49,28 @@ for i, c in enumerate(cuts):
     if i == 0:
         t += d; continue
     hard = i > n - 1 - a.hard_cut_last    # last N joins are hard cuts
-    vT = 1 / a.fps if hard else T        # 1-frame xfade == a clean cut
-    aT = 0.03 if hard else T             # tiny audio crossfade so the cut doesn't click
-    offset = t - vT                      # overlap the previous piece
-    transitions.append({"at": round(offset, 3), "type": "cut" if hard else "dissolve", "dur": round(vT, 3)})
-    f.append(f"[{vprev}][v{i}]xfade=transition={a.transition}:duration={vT:.4f}:offset={offset:.3f}[vx{i}]")
-    f.append(f"[{aprev}][a{i}]acrossfade=d={aT}:c1=tri:c2=tri[ax{i}]")
+    if hard:
+        # clean cut: plain concat, no overlap (a 1-frame xfade drifts and can truncate long chains);
+        # 10 ms audio fades at the join stop clicks
+        offset = t
+        transitions.append({"at": round(offset, 3), "type": "cut", "dur": 0})
+        f.append(f"[{vprev}][v{i}]concat=n=2:v=1:a=0[vx{i}]")
+        f.append(f"[{aprev}]afade=t=out:st={max(0, t - 0.01):.3f}:d=0.01[ap{i}];"
+                 f"[a{i}]afade=t=in:st=0:d=0.01[ai{i}];[ap{i}][ai{i}]concat=n=2:v=0:a=1[ax{i}]")
+    else:
+        offset = t - T                   # overlap the previous piece
+        transitions.append({"at": round(offset, 3), "type": "dissolve", "dur": T})
+        f.append(f"[{vprev}][v{i}]xfade=transition={a.transition}:duration={T:.4f}:offset={offset:.3f}[vx{i}]")
+        f.append(f"[{aprev}][a{i}]acrossfade=d={T}:c1=tri:c2=tri[ax{i}]")
     vprev, aprev = f"vx{i}", f"ax{i}"
     timeline[-1]["start"] = round(offset, 3); timeline[-1]["end"] = round(offset + d, 3)
     t = offset + d
 
 total = t
 grade = f"{a.grade}," if a.grade else ""
-f.append(f"[{vprev}]{grade}fade=t=in:st=0:d=0.4,fade=t=out:st={total-0.5:.3f}:d=0.5,format=yuv420p[vout]")
-f.append(f"[{aprev}]afade=t=in:st=0:d=0.2,afade=t=out:st={total-0.5:.3f}:d=0.5[aout]")
+fin = f"fade=t=in:st=0:d={a.fade_in}," if a.fade_in > 0 else ""
+f.append(f"[{vprev}]{grade}{fin}fade=t=out:st={total-0.5:.3f}:d=0.5,format=yuv420p[vout]")
+f.append(f"[{aprev}]afade=t=in:st=0:d={min(0.2, a.fade_in) or 0.01},afade=t=out:st={total-0.5:.3f}:d=0.5[aout]")
 
 subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", a.src, "-filter_complex", ";".join(f),
                 "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium"]
