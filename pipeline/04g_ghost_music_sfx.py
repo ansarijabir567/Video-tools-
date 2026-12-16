@@ -5,7 +5,7 @@ SFX:   rewind (VHS tape scrub, 0.6 s), thunder, creak (door), payal (anklet bell
        buzz (flickering light), riser (tension swell, 3 s), sting (ending chord).
 Everything is synthesised here, so there are no licence issues.
 Usage: 04g_ghost_music_sfx.py OUT_DIR DURATION_SECONDS [--seed 13]
-Writes OUT_DIR/music.wav + OUT_DIR/{bats,scratch,slam,fire,rewind,thunder,creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
+Writes OUT_DIR/music.wav + OUT_DIR/{tap,ding,swoosh,powerdown,knock,bats,scratch,slam,fire,rewind,thunder,creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
 """
 import argparse, os, wave
 import numpy as np
@@ -187,4 +187,34 @@ roar = lowpass(rng.standard_normal(len(fr)), 250) * 2.5
 crack = (rng.random(len(fr)) > 0.9993) * rng.standard_normal(len(fr)) * 6
 fire = (roar + bandpass(crack, 800, 6000)) * np.minimum(1, fr / 0.3) * np.minimum(1, (3.0 - fr) / 0.6)
 save("fire.wav", fire)
-print(f"music + 13 SFX -> {a.out}")
+# powerdown: electrical hum sliding down and dying, with a click
+pd = t_(1.4)
+fpd = 120 * np.exp(-pd * 2.2) + 20
+hum = (np.sign(np.sin(2 * np.pi * np.cumsum(fpd) / SR)) * 0.4 + np.sin(2 * np.pi * np.cumsum(fpd * 2) / SR) * 0.4)
+hum = lowpass(hum, 1500) * np.exp(-pd * 1.8)
+click = np.zeros(len(pd)); click[:200] = rng.standard_normal(200) * np.linspace(1, 0, 200) * 2
+save("powerdown.wav", hum + click)
+
+# knock: three knocks on a wooden gate
+kn = t_(1.6); knock = np.zeros(len(kn))
+for s0 in (0.0, 0.42, 0.84):
+    seg = t_(0.25)
+    k1 = (np.sin(2 * np.pi * 180 * seg) + 0.6 * np.sin(2 * np.pi * 410 * seg)) * env(len(seg), 0.001, 0.035)
+    k1 += 0.4 * bandpass(rng.standard_normal(len(seg)), 300, 2500) * env(len(seg), 0.0005, 0.012)
+    i0 = int(s0 * SR); knock[i0:i0 + len(seg)] += k1
+save("knock.wav", reverb(knock, 0.45, 1.4))
+# tap: soft UI click/pop
+tp = t_(0.15)
+tap = np.sin(2 * np.pi * (900 * np.exp(-tp * 40) + 300) * tp) * env(len(tp), 0.001, 0.03)
+save("tap.wav", tap)
+
+# ding: notification bell
+dg = t_(1.5)
+ding = sum(np.sin(2 * np.pi * f * dg) * g for f, g in ((1318.5, 1), (2637, 0.35), (3956, 0.15))) * env(len(dg), 0.002, 0.45)
+save("ding.wav", reverb(ding, 0.3, 1.5))
+
+# swoosh: soft air whoosh for the final card
+sw = t_(0.7)
+swoosh = bandpass(rng.standard_normal(len(sw)), 300 + 2500 * np.sin(np.pi * sw / 0.7), 4000) * np.sin(np.pi * sw / 0.7) ** 2
+save("swoosh.wav", swoosh)
+print(f"music + 18 SFX -> {a.out}")

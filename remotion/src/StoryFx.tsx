@@ -2,7 +2,7 @@ import React from 'react';
 import {AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 
 // Motion-graphic "beats" that illustrate words of a scary story. All drawn here (SVG/CSS), no assets.
-export type FxType = 'house' | 'door' | 'payal' | 'claws' | 'fire';
+export type FxType = 'house' | 'door' | 'payal' | 'claws' | 'fire' | 'inverter' | 'knock';
 export type Fx = {type: FxType; at: number; dur: number};
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -169,10 +169,74 @@ const Fire: React.FC<{at: number; dur: number}> = ({at, dur}) => {
   );
 };
 
+// home inverter: battery drains, power light turns red, "OFF" with a spark
+const Inverter: React.FC<{at: number; dur: number}> = ({at, dur}) => {
+  const {k, inS, out, on, local} = useEnv(at, dur);
+  if (!on) return null;
+  const level = interpolate(k, [0.15, 0.75], [1, 0], clamp);
+  const dead = k > 0.75;
+  const spark = dead && k < 1.0;
+  const bars = Math.ceil(level * 4);
+  return (
+    <AbsoluteFill style={{opacity: out}}>
+      <div style={{position: 'absolute', left: 50, top: 330, transform: `scale(${inS}) translateX(${spark ? (rnd(local) - 0.5) * 16 : 0}px)`,
+        transformOrigin: 'left top'}}>
+        <div style={{width: 250, height: 300, borderRadius: 22, background: 'linear-gradient(160deg,#3a3f48,#1c1f25)',
+          border: '5px solid #555b66', boxShadow: '0 10px 40px rgba(0,0,0,0.7)', position: 'relative'}}>
+          <div style={{position: 'absolute', top: 22, left: 22, right: 22, height: 70, borderRadius: 10, background: dead ? '#0a0c0a' : '#9fe07a',
+            boxShadow: dead ? 'none' : '0 0 18px rgba(160,255,120,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontFamily: 'monospace', fontWeight: 900, fontSize: 40, color: dead ? '#300' : '#123'}}>{dead ? '' : `${Math.round(level * 100)}%`}</div>
+          <div style={{position: 'absolute', left: 40, top: 120, display: 'flex', gap: 12}}>
+            {[0, 1, 2, 3].map((i) => <div key={i} style={{width: 34, height: 90, borderRadius: 6,
+              background: i < bars ? (bars <= 1 ? '#ff3b30' : '#6bdc4a') : '#2a2d33'}} />)}
+          </div>
+          <div style={{position: 'absolute', right: 26, bottom: 26, width: 34, height: 34, borderRadius: 17,
+            background: dead ? '#ff1a1a' : '#36d46a', boxShadow: `0 0 22px ${dead ? '#ff1a1a' : '#36d46a'}`,
+            opacity: dead ? (Math.floor(local / 5) % 2 ? 1 : 0.3) : 1}} />
+          <div style={{position: 'absolute', left: 28, bottom: 28, fontFamily: font, fontWeight: 800, fontSize: 30, color: '#aab'}}>INVERTER</div>
+        </div>
+        {spark ? <svg width="160" height="160" viewBox="-80 -80 160 160" style={{position: 'absolute', right: -70, top: -60}}>
+          {[...Array(8)].map((_, i) => { const a = i * Math.PI / 4 + local; return <line key={i} x1={Math.cos(a) * 15} y1={Math.sin(a) * 15}
+            x2={Math.cos(a) * (40 + rnd(i + local) * 30)} y2={Math.sin(a) * (40 + rnd(i + local) * 30)} stroke="#FFE680" strokeWidth="6" strokeLinecap="round" />; })}
+        </svg> : null}
+      </div>
+      {dead ? <div style={{position: 'absolute', left: 330, top: 380, fontFamily: font, fontWeight: 900, fontSize: 120, color: '#FF3B3B',
+        transform: `rotate(-8deg) scale(${spring({frame: local - 23, fps: 30, config: {damping: 8, stiffness: 220}})})`, textShadow: OUT}}>OFF!</div> : null}
+    </AbsoluteFill>
+  );
+};
+
+// someone knocking on the gate: closed door jolts on each knock, "खट!" pops
+const Knock: React.FC<{at: number; dur: number}> = ({at, dur}) => {
+  const {k, inS, out, on} = useEnv(at, dur);
+  if (!on) return null;
+  const knocks = [0.1, 0.52, 0.94, 1.6, 2.02];
+  const hit = knocks.reduce((m, t0) => (k >= t0 && k < t0 + 0.15 ? Math.max(m, 1 - (k - t0) / 0.15) : m), 0);
+  return (
+    <AbsoluteFill style={{opacity: out}}>
+      <div style={{position: 'absolute', left: 50, top: 330, opacity: inS, transform: `translateX(${-hit * 14}px) scale(${1 + hit * 0.03})`}}>
+        <div style={{width: 230, height: 380, background: 'linear-gradient(90deg,#3b2614,#5a3a1e 40%,#3b2614)', border: '10px solid #2a1c10',
+          borderRadius: '110px 110px 6px 6px', boxShadow: `0 0 ${30 + hit * 40}px rgba(0,0,0,0.85)`, position: 'relative'}}>
+          {[0, 1, 2].map((i) => <div key={i} style={{position: 'absolute', left: 30 + i * 60, top: 20, bottom: 20, width: 4, background: 'rgba(0,0,0,0.35)'}} />)}
+          <div style={{position: 'absolute', left: 26, top: 190, width: 18, height: 18, borderRadius: 9, background: '#c9a24a'}} />
+        </div>
+      </div>
+      {knocks.map((t0, i) => {
+        if (k < t0 || k > t0 + 0.7) return null;
+        const s = spring({frame: Math.round((k - t0) * 30), fps: 30, config: {damping: 8, stiffness: 240}});
+        const o = interpolate(k - t0, [0.45, 0.7], [1, 0], clamp);
+        return <div key={i} style={{position: 'absolute', left: 200 + (i % 3) * 110 - 60, top: 240 + (i % 2) * 110,
+          fontFamily: font, fontWeight: 900, fontSize: 92, color: '#FFD84D', opacity: o,
+          transform: `rotate(${(i % 2 ? 8 : -8)}deg) scale(${s})`, textShadow: OUT}}>खट!</div>;
+      })}
+    </AbsoluteFill>
+  );
+};
+
 export const StoryFx: React.FC<{fx: Fx[]}> = ({fx}) => (
   <>
     {fx.map((f, i) => {
-      const C = {house: House, door: Door, payal: Payal, claws: Claws, fire: Fire}[f.type];
+      const C = {house: House, door: Door, payal: Payal, claws: Claws, fire: Fire, inverter: Inverter, knock: Knock}[f.type];
       return <C key={i} at={f.at} dur={f.dur} />;
     })}
   </>

@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {HindiReel, ReelProps} from './HindiReel';
 import {StoryFx, Fx} from './StoryFx';
+import {EndSequence, EndSeqProps} from './EndSequence';
 
 // Scary-story reel: HindiReel (video, captions, voice, music) plus horror styling on top.
 export type Cue = {src: string; at: number; volume?: number};
@@ -13,7 +14,7 @@ export type GhostProps = ReelProps & {
   cues?: Cue[];                                          // extra sound effects
   endCard?: {at: number; text: string; sub?: string};
   titleStart?: number;                                   // title smashes in here (default 0)
-  hook?: {end: number; text: string; rec?: string};      // opening hook: camcorder REC overlay + teaser text
+  hook?: {end: number; text: string; big?: string; rec?: string}; // opening hook: REC overlay + teaser (big = golden line)
   rewind?: {at: number; dur: number; text?: string};     // VHS rewind transition from the hook into the story
   scareText?: string;                                    // giant glitch word on each scare
   eyes?: {x: number; y: number};                         // red eyes that show in the dark during flickers
@@ -21,6 +22,9 @@ export type GhostProps = ReelProps & {
   ghostPeek?: {at: number; dur: number};                 // cartoon ghost peeks in from the right edge
   fx?: Fx[];                                             // story graphics: house, door, payal, claws, fire
   punches?: number[];                                    // quick zoom punch on these times (keywords)
+  channel?: string;                                      // channel name: corner watermark + end-card follow line
+  watermarkFrom?: number;                                // watermark shows from here (after hook/title)
+  endSeq?: EndSeqProps;                                  // reel-style ending: Like / Subscribe / Follow taps + channel card
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -58,7 +62,7 @@ const TitleCard: React.FC<{title: string; subtitle?: string; start: number; end:
   );
 };
 
-const EndCard: React.FC<{at: number; text: string; sub?: string}> = ({at, text, sub}) => {
+const EndCard: React.FC<{at: number; text: string; sub?: string; channel?: string}> = ({at, text, sub, channel}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const local = frame - Math.round(at * fps);
@@ -73,6 +77,12 @@ const EndCard: React.FC<{at: number; text: string; sub?: string}> = ({at, text, 
         {sub ? <div style={{fontFamily: font, fontWeight: 800, fontSize: 60, color: '#fff', marginTop: 10,
           opacity: interpolate(local, [12, 24], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
           textShadow: '0 4px 14px #000'}}>{sub}</div> : null}
+        {channel ? <div style={{marginTop: 46, opacity: interpolate(local, [20, 32], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
+          transform: `translateY(${interpolate(local, [20, 32], [30, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}px)`}}>
+          <div style={{fontFamily: font, fontWeight: 700, fontSize: 40, color: '#ddd'}}>Follow करें</div>
+          <div style={{display: 'inline-block', marginTop: 10, padding: '12px 36px', borderRadius: 50, background: 'linear-gradient(90deg,#ff2d55,#ff7a18)',
+            fontFamily: font, fontWeight: 900, fontSize: 62, color: '#fff', boxShadow: '0 8px 30px rgba(255,60,60,0.5)'}}>{channel}</div>
+        </div> : null}
       </div>
     </AbsoluteFill>
   );
@@ -81,7 +91,7 @@ const EndCard: React.FC<{at: number; text: string; sub?: string}> = ({at, text, 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
 // Camcorder "found footage" overlay + teaser line for the hook
-const Hook: React.FC<{end: number; text: string; rec?: string}> = ({end, text, rec}) => {
+const Hook: React.FC<{end: number; text: string; big?: string; rec?: string}> = ({end, text, big, rec}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -105,12 +115,26 @@ const Hook: React.FC<{end: number; text: string; rec?: string}> = ({end, text, r
       </div>
       <div style={{position: 'absolute', top: 150, right: 110, fontFamily: 'monospace', fontWeight: 700, fontSize: 44,
         color: c, textShadow: '0 2px 6px #000'}}>{rec ?? '03:13 AM'}</div>
-      <div style={{position: 'absolute', top: 290, left: 60, right: 60, textAlign: 'center',
-        transform: `translateX(${jitter}px) scale(${0.3 + 0.7 * pop})`, opacity: pop}}>
-        <span style={{fontFamily: font, fontWeight: 900, fontSize: 92, color: '#fff', background: '#D10000',
-          padding: '6px 28px', borderRadius: 14, boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
-          textShadow: '4px 0 0 rgba(0,255,255,0.45), -4px 0 0 rgba(255,0,80,0.5)'}}>{text}</span>
-      </div>
+      {big ? (
+        <div style={{position: 'absolute', top: 250, left: 30, right: 30, textAlign: 'center', transform: `translateX(${jitter * 0.5}px)`}}>
+          <div style={{fontFamily: font, fontWeight: 800, fontSize: 64, color: '#fff', opacity: pop,
+            transform: `translateY(${(1 - pop) * -30}px)`, textShadow: '0 4px 14px #000, 0 0 2px #000'}}>{text}</div>
+          <div style={{position: 'relative', display: 'inline-block', marginTop: 18,
+            transform: `scale(${0.2 + 0.8 * spring({frame: frame - 10, fps, config: {damping: 13, stiffness: 190}})}) rotate(-3deg)`}}>
+            <span style={{fontFamily: font, fontWeight: 900, fontSize: 150, lineHeight: 1.2,
+              background: `linear-gradient(100deg, #8a5a00 0%, #FFD24D 20%, #FFF7C2 ${32 + ((frame * 3) % 120) - 40}%, #FFC21A 50%, #B8860B 75%, #FFE27A 100%)`,
+              WebkitBackgroundClip: 'text', color: 'transparent',
+              filter: 'drop-shadow(0 8px 0 #3a1d00) drop-shadow(0 0 24px rgba(255,190,40,0.65))'}}>{big}</span>
+          </div>
+        </div>
+      ) : (
+        <div style={{position: 'absolute', top: 290, left: 60, right: 60, textAlign: 'center',
+          transform: `translateX(${jitter}px) scale(${0.3 + 0.7 * pop})`, opacity: pop}}>
+          <span style={{fontFamily: font, fontWeight: 900, fontSize: 92, color: '#fff', background: '#D10000',
+            padding: '6px 28px', borderRadius: 14, boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
+            textShadow: '4px 0 0 rgba(0,255,255,0.45), -4px 0 0 rgba(255,0,80,0.5)'}}>{text}</span>
+        </div>
+      )}
     </AbsoluteFill>
   );
 };
@@ -273,7 +297,12 @@ export const GhostStory: React.FC<GhostProps> = (p) => {
       {p.scareText ? (p.scares ?? []).map((s) => <ScareWord key={s} at={s} text={p.scareText!} />) : null}
       <TitleCard title={p.title} subtitle={p.subtitle} start={p.titleStart ?? 0} end={p.titleEnd} />
       {p.ghostPeek ? <GhostPeek {...p.ghostPeek} /> : null}
-      {p.endCard ? <EndCard {...p.endCard} /> : null}
+      {p.channel && t >= (p.watermarkFrom ?? 0) && !(p.endCard && t >= p.endCard.at) && !(p.endSeq && t >= p.endSeq.at) ? (
+        <div style={{position: 'absolute', top: 70, left: 50, fontFamily: font, fontWeight: 800, fontSize: 34, color: 'rgba(255,255,255,0.75)',
+          textShadow: '0 2px 8px rgba(0,0,0,0.8)', opacity: interpolate(t, [p.watermarkFrom ?? 0, (p.watermarkFrom ?? 0) + 0.5], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}}>
+          @{p.channel}</div>) : null}
+      {p.endCard ? <EndCard {...p.endCard} channel={p.channel} /> : null}
+      {p.endSeq ? <EndSequence {...p.endSeq} /> : null}
       {(p.cues ?? []).map((c, i) => (
         <Sequence key={`c${i}`} from={f(c.at)}>
           <Audio src={staticFile(c.src)} volume={c.volume ?? 0.5} />
