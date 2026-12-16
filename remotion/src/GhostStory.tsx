@@ -1,6 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {HindiReel, ReelProps} from './HindiReel';
+import {StoryFx, Fx} from './StoryFx';
 
 // Scary-story reel: HindiReel (video, captions, voice, music) plus horror styling on top.
 export type Cue = {src: string; at: number; volume?: number};
@@ -18,6 +19,8 @@ export type GhostProps = ReelProps & {
   eyes?: {x: number; y: number};                         // red eyes that show in the dark during flickers
   grain?: boolean;                                       // film grain + drifting dust
   ghostPeek?: {at: number; dur: number};                 // cartoon ghost peeks in from the right edge
+  fx?: Fx[];                                             // story graphics: house, door, payal, claws, fire
+  punches?: number[];                                    // quick zoom punch on these times (keywords)
 };
 
 const font = '"Poppins", "Noto Sans Devanagari", sans-serif';
@@ -153,7 +156,7 @@ const ScareWord: React.FC<{at: number; text: string}> = ({at, text}) => {
     </div>
   );
   return (
-    <AbsoluteFill style={{opacity: o, transform: `scale(${0.4 + 0.6 * s}) rotate(${-6 + g / 10}deg)`, top: -260}}>
+    <AbsoluteFill style={{opacity: o, transform: `scale(${0.4 + 0.6 * s}) rotate(${-6 + g / 10}deg)`, top: -660}}>
       {word('#00FFFF', g, 0.7)}
       {word('#FF0040', -g, 0.8)}
       <div style={{position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
@@ -225,6 +228,10 @@ export const GhostStory: React.FC<GhostProps> = (p) => {
   for (const pu of p.pushes ?? []) {
     if (t >= pu.at && t < pu.at + pu.dur) zoom *= interpolate(t, [pu.at, pu.at + pu.dur], [1, pu.zoom]);
   }
+  for (const pt of p.punches ?? []) {
+    const k = t - pt;
+    if (k >= 0 && k < 0.6) zoom *= 1 + 0.07 * interpolate(k, [0, 0.07, 0.6], [0, 1, 0], {extrapolateRight: 'clamp'});
+  }
   let dx = 0, dy = 0, rot = 0, flash = 0, red = 0;
   for (const s of p.scares ?? []) {
     const k = t - s;
@@ -242,7 +249,7 @@ export const GhostStory: React.FC<GhostProps> = (p) => {
     if (t >= fl.at && t < fl.at + fl.dur) dark = Math.max(dark, rnd(Math.floor(frame / 2)) > 0.55 ? 0.82 : 0.1);
   }
   // story gets darker as it goes on
-  const mood = interpolate(t, [p.titleEnd, p.duration * 0.8], [0.15, 0.5], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const mood = interpolate(t, [p.titleEnd, p.duration * 0.8], [0.12, 0.4], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black', overflow: 'hidden'}}>
@@ -259,6 +266,7 @@ export const GhostStory: React.FC<GhostProps> = (p) => {
           boxShadow: '0 0 30px 10px rgba(255,0,0,0.55)', transform: `rotate(${i ? -12 : 12}deg)`}} />
       )) : null}
       {flash > 0 ? <AbsoluteFill style={{backgroundColor: `rgba(255,255,255,${flash})`}} /> : null}
+      {p.fx ? <StoryFx fx={p.fx} /> : null}
       {p.grain ? <Grain /> : null}
       {p.hook ? <Hook {...p.hook} /> : null}
       {p.rewind ? <Rewind {...p.rewind} /> : null}

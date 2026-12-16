@@ -5,7 +5,7 @@ SFX:   rewind (VHS tape scrub, 0.6 s), thunder, creak (door), payal (anklet bell
        buzz (flickering light), riser (tension swell, 3 s), sting (ending chord).
 Everything is synthesised here, so there are no licence issues.
 Usage: 04g_ghost_music_sfx.py OUT_DIR DURATION_SECONDS [--seed 13]
-Writes OUT_DIR/music.wav + OUT_DIR/{rewind,thunder,creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
+Writes OUT_DIR/music.wav + OUT_DIR/{bats,scratch,slam,fire,rewind,thunder,creak,payal,heartbeat,hit,buzz,riser,sting}.wav (48 kHz stereo 16-bit).
 """
 import argparse, os, wave
 import numpy as np
@@ -158,4 +158,33 @@ crack = bandpass(rng.standard_normal(len(th)), 400, 6000) * env(len(th), 0.002, 
 roll = lowpass(rng.standard_normal(len(th)), 140 + 100 * np.exp(-th)) * env(len(th), 0.15, 1.4)
 roll *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 1.7 * th))
 save("thunder.wav", reverb(0.7 * crack + 3.0 * roll, 0.35, 2.5))
-print(f"music + 9 SFX -> {a.out}")
+# bats: fast leathery wing flaps, panned across
+bt = t_(1.6); flaps = np.zeros(len(bt))
+for k in range(22):
+    s0 = int((k * 0.07 + rng.random() * 0.02) * SR); seg = t_(0.05)
+    fl = bandpass(rng.standard_normal(len(seg)), 300, 2500) * env(len(seg), 0.003, 0.015)
+    flaps[s0:s0 + len(seg)] += fl[: max(0, min(len(seg), len(bt) - s0))]
+pan = np.linspace(0, 1, len(bt))
+save("bats.wav", np.vstack([flaps * (1 - pan), flaps * pan]) * np.minimum(1, (1.6 - bt) / 0.4))
+
+# scratch: three fast claw swipes (bright noise sweeps)
+sc = t_(0.9); scr = np.zeros(len(sc))
+for k in range(3):
+    s0 = int(k * 0.16 * SR); seg = t_(0.22)
+    sw = bandpass(rng.standard_normal(len(seg)), 1200 + 3000 * seg / 0.22, 7000) * np.sin(np.pi * seg / 0.22) ** 2
+    scr[s0:s0 + len(seg)] += sw
+save("scratch.wav", reverb(scr, 0.3, 1.2))
+
+# slam: short door slam (wood thump + rattle)
+sl = t_(1.2)
+slam = np.sin(2 * np.pi * (90 * np.exp(-sl * 8) + 45) * sl) * env(len(sl), 0.001, 0.18)
+slam += 0.5 * bandpass(rng.standard_normal(len(sl)), 200, 3000) * env(len(sl), 0.001, 0.05)
+save("slam.wav", reverb(slam, 0.4, 1.6))
+
+# fire: crackle + low roar, 3 s
+fr = t_(3.0)
+roar = lowpass(rng.standard_normal(len(fr)), 250) * 2.5
+crack = (rng.random(len(fr)) > 0.9993) * rng.standard_normal(len(fr)) * 6
+fire = (roar + bandpass(crack, 800, 6000)) * np.minimum(1, fr / 0.3) * np.minimum(1, (3.0 - fr) / 0.6)
+save("fire.wav", fire)
+print(f"music + 13 SFX -> {a.out}")
