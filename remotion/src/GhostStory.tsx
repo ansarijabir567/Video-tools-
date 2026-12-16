@@ -50,11 +50,11 @@ const TitleCard: React.FC<{title: string; subtitle?: string; start: number; end:
   return (
     <AbsoluteFill style={{opacity: out}}>
       <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.35) 35%, rgba(0,0,0,0) 55%)'}} />
-      <div style={{position: 'absolute', top: 220, left: 40, right: 40, textAlign: 'center',
+      <div style={{position: 'absolute', top: 190, left: 20, right: 20, textAlign: 'center',
         transform: `scale(${2.2 - 1.2 * inS}) translateY(${(1 - inS) * -40}px)`}}>
-        <div style={{fontFamily: font, fontWeight: 900, fontSize: 150, lineHeight: 1.25, color: '#FFF1E8',
+        <div style={{fontFamily: font, fontWeight: 900, fontSize: 116, lineHeight: 1.2, whiteSpace: 'nowrap', color: '#FFF1E8',
           opacity: 0.4 + 0.6 * flick, textShadow: shadow, letterSpacing: 2}}>{title}</div>
-        {subtitle ? <div style={{fontFamily: font, fontWeight: 700, fontSize: 54, color: '#E8E8E8', marginTop: 10,
+        {subtitle ? <div style={{fontFamily: font, fontWeight: 700, fontSize: 50, color: '#E8E8E8', marginTop: 0,
           opacity: interpolate(t, [0.4, 0.8], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
           textShadow: '0 4px 12px #000'}}>{subtitle}</div> : null}
       </div>
@@ -116,10 +116,10 @@ const Hook: React.FC<{end: number; text: string; big?: string; rec?: string}> = 
       <div style={{position: 'absolute', top: 150, right: 110, fontFamily: 'monospace', fontWeight: 700, fontSize: 44,
         color: c, textShadow: '0 2px 6px #000'}}>{rec ?? '03:13 AM'}</div>
       {big ? (
-        <div style={{position: 'absolute', top: 250, left: 30, right: 30, textAlign: 'center', transform: `translateX(${jitter * 0.5}px)`}}>
+        <div style={{position: 'absolute', top: 225, left: 30, right: 30, textAlign: 'center', transform: `translateX(${jitter * 0.5}px)`}}>
           <div style={{fontFamily: font, fontWeight: 800, fontSize: 64, color: '#fff', opacity: pop,
             transform: `translateY(${(1 - pop) * -30}px)`, textShadow: '0 4px 14px #000, 0 0 2px #000'}}>{text}</div>
-          <div style={{position: 'relative', display: 'inline-block', marginTop: 18,
+          <div style={{position: 'relative', display: 'inline-block', marginTop: 6,
             transform: `scale(${0.2 + 0.8 * spring({frame: frame - 10, fps, config: {damping: 13, stiffness: 190}})}) rotate(-3deg)`}}>
             <svg width="1020" height="220" viewBox="0 0 1020 220" style={{overflow: 'visible',
               filter: 'drop-shadow(0 8px 0 #3a1d00) drop-shadow(0 0 24px rgba(255,190,40,0.65))'}}>
@@ -166,7 +166,7 @@ const Rewind: React.FC<{at: number; dur: number; text?: string}> = ({at, dur, te
           background: 'linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,0.55), rgba(255,255,255,0))',
           transform: `translateX(${(rnd(frame * 5 + i) - 0.5) * 80}px)`}} />
       ))}
-      <div style={{position: 'absolute', top: 820, left: 0, right: 0, textAlign: 'center', fontFamily: font,
+      <div style={{position: 'absolute', top: 1150, left: 0, right: 0, textAlign: 'center', fontFamily: font,
         fontWeight: 900, fontSize: 130, color: '#fff', textShadow: '6px 0 0 rgba(0,255,255,0.6), -6px 0 0 rgba(255,0,80,0.6), 0 6px 20px #000'}}>
         {'◀◀'}
         {text ? <div style={{fontSize: 70, marginTop: 10}}>{text}</div> : null}
