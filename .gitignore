@@ -8,3 +8,4 @@ projects/
 *.tar.gz
 # HyperFrames per-render state
 **/.hyperframes/video-state.json
+__pycache__/
