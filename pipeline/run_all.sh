@@ -2,6 +2,7 @@
 # Full pipeline: source video -> trimmed, transitioned, Hindi-captioned reel with music + SFX.
 # Usage: run_all.sh SOURCE.mp4 PROJECT_DIR [CAPTIONS_FILE=captions.json] [FONT="Noto Sans Devanagari"]
 #   English subtitles: run_all.sh in.mp4 projects/x captions_en.json "Noto Sans"
+#   Stories: STORY=1 [STORY_MAX=15] run_all.sh ...  -> story/story_01.mp4, ... (safe-zone captions)
 #   First run creates captions_auto.json from Whisper; copy/edit it to captions.json, then run again.
 set -euo pipefail
 SRC="$1"; P="$2"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; S=/home/user/video-tools/pipeline
@@ -19,3 +20,5 @@ fi
 python3 $S/04_make_music_sfx.py public/audio "$(python3 -c "import json;print(json.load(open('timeline.json'))['duration'])")"
 python3 $S/04b_duck_music.py public/audio/voice.wav public/audio/music.wav public/audio/music_ducked.wav --curve duck_curve.csv
 $S/05_render_reel.sh . final_reel.mp4 "$CAP" "$FONT"
+# STORY=1: also split the reel into 1080x1920 Story parts (STORY_MAX seconds each, default 60) in story/
+if [ "${STORY:-0}" = "1" ]; then python3 $S/06_story_export.py final_reel.mp4 story --max "${STORY_MAX:-60}"; fi

@@ -33,8 +33,10 @@ pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 2nd run: music, SFX, 
 | 4 | `04_make_music_sfx.py` | Generates original music (C-G-Am-F, 100 BPM) + whoosh/pop/shutter SFX |
 | 4b | `04b_duck_music.py` | Music matched to voice loudness, voice-driven ducking (-7 dB in pauses, -12 dB under speech), 0.35 s look-ahead, 0.4 s hold, max 20 dB/s down / 8 dB/s up, no jumps |
 | 5 | `05_render_reel.sh` | Remotion `HindiReel`: video + word-by-word captions in the lower third (keywords coloured) + levelled voice + ducked music + SFX, then two-pass linear loudness master to -14 LUFS |
+| 6 | `06_story_export.py` | Story parts: 1080x1920 30 fps, split at speech pauses to `--max` s (default 60; use 15 for WhatsApp/short Stories), non-9:16 sources fitted over a blurred fill, 80 ms audio fades → `story/story_01.mp4`, … + `story_parts.json` |
 | - | `measure_loudness.py` | Loudness consistency report (integrated, speech-gated spread, short-term spread, largest 100 ms jump) |
 
+Stories: `STORY=1 STORY_MAX=60 pipeline/run_all.sh in.mp4 projects/x` keeps captions 420 px above the bottom and the banner 300 px below the top (clear of the Story reply box and profile bar), then writes the parts. Any finished video: `python3 pipeline/06_story_export.py final_reel.mp4 story --max 15`.
 English subtitles: `pipeline/run_all.sh in.mp4 projects/x captions_en.json "Noto Sans"`.
 `captions.json`: `{"keywords": [...], "phrases": [{"start", "end", "text"}]}`, with times on the edited video. Edit the text and re-run step 5 only.
 Replace `public/audio/music.wav` with your own track if you prefer.
