@@ -30,12 +30,17 @@ pipeline/run_all.sh /path/to/video.mp4 projects/myclip   # 2nd run: music, SFX, 
 | 2b | `02b_level_voice.py` | Voice cleanup + levelling: high-pass, denoise, 5:1 compressor, dynaudnorm, limiter, fixed gain to -16 LUFS |
 | 3 | `03_transcribe_hindi.sh` | whisper.cpp `small` model, Hindi, Silero VAD, word timings |
 | 3b | `words_to_phrases.py` | Groups words into caption phrases, drops Whisper repeat-loops |
-| 4 | `04_make_music_sfx.py` | Generates original music (C-G-Am-F, 100 BPM) + whoosh/pop/shutter SFX |
+| 3c | `03c_script_to_captions.py` | With a written script (`SCRIPT=...`): aligns each script line to the transcript, so captions use the script's words with real timings (speaker colours); resolves the script's cues (text cards, SFX, punch-in, blur, CTA) into `cues.json`. Lines it can't find are marked `check` |
+| 4 | `04_make_music_sfx.py` | Generates original music (C-G-Am-F, 100 BPM) + whoosh/pop/shutter/rewind/creak/steps/boss SFX |
 | 4b | `04b_duck_music.py` | Music matched to voice loudness, voice-driven ducking (-7 dB in pauses, -12 dB under speech), 0.35 s look-ahead, 0.4 s hold, max 20 dB/s down / 8 dB/s up, no jumps |
 | 5 | `05_render_reel.sh` | Remotion `HindiReel`: video + word-by-word captions in the lower third (keywords coloured) + levelled voice + ducked music + SFX, then two-pass linear loudness master to -14 LUFS |
 | - | `measure_loudness.py` | Loudness consistency report (integrated, speech-gated spread, short-term spread, largest 100 ms jump) |
 
 English subtitles: `pipeline/run_all.sh in.mp4 projects/x captions_en.json "Noto Sans"`.
+
+From a script kit (`kits/<name>/script.json`, e.g. `kits/chachu-ka-chashma`):
+`SCRIPT=kits/chachu-ka-chashma/script.json CUT_ARGS="--min-gap 1.5 --noise=-45dB" pipeline/run_all.sh in.mp4 projects/chachu`.
+`CUT_ARGS` is passed to step 1; gentler cuts keep quiet acting shots. See the kit's README for the shoot list.
 `captions.json`: `{"keywords": [...], "phrases": [{"start", "end", "text"}]}`, with times on the edited video. Edit the text and re-run step 5 only.
 Replace `public/audio/music.wav` with your own track if you prefer.
 Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Silero VAD (`models/download-vad-model.sh silero-v6.2.0`).

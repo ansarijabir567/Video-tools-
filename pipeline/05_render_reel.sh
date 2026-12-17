@@ -2,6 +2,7 @@
 # Step 5 - put it together with Remotion and master the sound.
 # Project dir needs: edited.mp4, timeline.json, a captions file,
 #   public/audio/{voice.wav, music_ducked.wav, whoosh.wav, pop.wav, shutter.wav}  (steps 2b, 4, 4b)
+# Optional cues.json (step 3c, from a script): text cards, extra SFX (public/audio/<sound>.wav), punch-in, blur, CTA time.
 # Usage: 05_render_reel.sh PROJECT_DIR OUTPUT.mp4 [CAPTIONS_FILE=captions.json] [FONT="Noto Sans"]
 # Quality: Remotion renders a ProRes 422 HQ intermediate (near-lossless); the delivery file is
 #   H.264 High profile, 2-pass at VBITRATE (default 12M: best for YouTube/Instagram/Facebook uploads,
@@ -9,7 +10,7 @@
 #   MASTER=1 also writes OUTPUT_master.mov: the ProRes HQ picture + uncompressed 24-bit PCM audio.
 set -euo pipefail
 P="$(cd "$1" && pwd)"; OUT="$(realpath -m "$2")"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; VBITRATE="${VBITRATE:-12M}"; VMAX="${VMAX:-16M}"
-R=/home/user/video-tools/remotion
+R="$(cd "$(dirname "$0")/../remotion" && pwd)"
 mkdir -p "$P/public/fonts"; cp -u "$R"/fonts/*.woff2 "$P/public/fonts/"; ln -f "$P/edited.mp4" "$P/public/edited.mp4" 2>/dev/null || cp "$P/edited.mp4" "$P/public/edited.mp4"
 python3 - "$P" "$CAP" "$FONT" <<'PY'
 import json, os, sys
@@ -27,6 +28,18 @@ props = {"video": "edited.mp4", "duration": tl["duration"], "phrases": ph, "keyw
          # Like / Subscribe / Follow banner at the top, in the caption-free stretch (CTA_START env to move it)
          "cta": {"start": float(os.environ.get("CTA_START", 23.0)), "duration": 5.5, "top": 130},
          "sfxVolume": {"whoosh": 0.15, "pop": 0.3, "shutter": 0.18, "cta": 0.2}}
+if os.path.exists(f"{P}/cues.json"):
+    cues = json.load(open(f"{P}/cues.json"))
+    props["overlays"] = cues.get("overlays", [])
+    props["effects"] = cues.get("effects", [])
+    props["sfxCues"] = []
+    for c in cues.get("sfx", []):
+        if os.path.exists(f"{P}/public/audio/{c['sound']}.wav"):
+            props["sfxCues"].append({"at": c["at"], "src": f"audio/{c['sound']}.wav", "volume": c.get("volume", 0.3)})
+        else:
+            print(f"cues.json: no public/audio/{c['sound']}.wav, skipping that sound")
+    if cues.get("cta") is not None and "CTA_START" not in os.environ:
+        props["cta"]["start"] = cues["cta"]
 json.dump(props, open(f"{P}/props.json", "w"), ensure_ascii=False, indent=1)
 PY
 cd "$R"
