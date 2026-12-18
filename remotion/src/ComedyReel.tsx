@@ -30,6 +30,7 @@ export type ComedyProps = ReelProps & {
   rains?: {at: number; dur: number; emojis: string[]; sides?: boolean}[];
   cutaways?: [number, number][];   // meme cutaway ranges: the HUD and title strip hide here
   strip?: {from: number; to: number; text: string; y?: number};  // persistent white title strip (reference-reel style)
+  drifts?: {at: number; dur: number}[];  // slow push-in / pull-out across each story shot (alternating), keeps shots alive
   whips?: number[];   // scene-change whip: blur + zoom kick around these cut times
   cues?: Cue[];
   channel?: string; watermarkFrom?: number;
@@ -343,6 +344,10 @@ export const ComedyReel: React.FC<ComedyProps> = (p) => {
       zoom *= 1 + (fo.zoom - 1) * ease; ox = fo.x; oy = fo.y;
     }
   }
+  (p.drifts ?? []).forEach((d, i) => {
+    const k = (t - d.at) / d.dur;
+    if (k >= 0 && k < 1) zoom *= i % 2 ? 1.07 - 0.05 * k : 1.02 + 0.05 * k;
+  });
   for (const pt of p.punches ?? []) {
     const k = t - pt;
     if (k >= 0 && k < 0.5) zoom *= 1 + 0.08 * interpolate(k, [0, 0.06, 0.5], [0, 1, 0], {extrapolateRight: 'clamp'});
