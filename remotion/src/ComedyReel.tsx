@@ -25,7 +25,7 @@ export type ComedyProps = ReelProps & {
   rec?: {at: number; dur: number; text: string};
   timecard?: {at: number; dur: number; text: string; ff?: string};
   ffBadge?: {at: number; dur: number; text: string};
-  hud?: {from: number; to: number; left: string; right: string; events: {at: number; hp: number}[]; ko?: number; round?: string};
+  hud?: {from: number; to: number; left: string; right: string; events: {at: number; hp: number}[]; ko?: number; round?: string; koAt?: {x: number; y: number; size: number}};
   errors?: {at: number; dur: number; title: string; text: string; y?: number}[];
   rains?: {at: number; dur: number; emojis: string[]; sides?: boolean}[];
   cutaways?: [number, number][];   // meme cutaway ranges: the HUD and title strip hide here
@@ -203,7 +203,7 @@ const FfBadge: React.FC<{at: number; dur: number; text: string}> = ({at, dur, te
 };
 
 // fighting-game HUD: two health bars, the left one drops on each event, K.O. at the end
-const Hud: React.FC<NonNullable<ComedyProps['hud']>> = ({from, to, left, right, events, ko, round}) => {
+const Hud: React.FC<NonNullable<ComedyProps['hud']>> = ({from, to, left, right, events, ko, round, koAt}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -247,8 +247,8 @@ const Hud: React.FC<NonNullable<ComedyProps['hud']>> = ({from, to, left, right, 
           color: '#fff', textShadow: OUTLINE(5), opacity: interpolate(t - from, [0, 0.1, 0.9, 1.1], [0, 1, 1, 0], clamp)}}>{round}</div>
       ) : null}
       {koK >= 0 ? (
-        <div style={{position: 'absolute', top: 260, left: 0, right: 0, textAlign: 'center', transform: `scale(${0.2 + 0.8 * koS}) rotate(-6deg)`}}>
-          <span style={{fontFamily: 'Impact, Poppins, sans-serif', fontWeight: 900, fontSize: 200, color: '#FF2A2A', letterSpacing: 6,
+        <div style={{position: 'absolute', top: koAt ? koAt.y : 260, ...(koAt ? {left: koAt.x - 540, width: 1080} : {left: 0, right: 0}), textAlign: 'center', transform: `scale(${0.2 + 0.8 * koS}) rotate(-6deg)`}}>
+          <span style={{fontFamily: 'Impact, Poppins, sans-serif', fontWeight: 900, fontSize: koAt ? koAt.size : 200, color: '#FF2A2A', letterSpacing: 6,
             textShadow: OUTLINE(9, '#fff') + ', 0 14px 0 #000'}}>K.O.!</span>
         </div>
       ) : null}
