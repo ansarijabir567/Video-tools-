@@ -25,6 +25,9 @@ export type ComedyProps = ReelProps & {
   rec?: {at: number; dur: number; text: string};
   timecard?: {at: number; dur: number; text: string; ff?: string};
   ffBadge?: {at: number; dur: number; text: string};
+  hud?: {from: number; to: number; left: string; right: string; events: {at: number; hp: number}[]; ko?: number; round?: string};
+  errors?: {at: number; dur: number; title: string; text: string; y?: number}[];
+  rains?: {at: number; dur: number; emojis: string[]; sides?: boolean}[];
   cues?: Cue[];
   channel?: string; watermarkFrom?: number;
   endSeq?: EndSeqProps;
@@ -195,6 +198,114 @@ const FfBadge: React.FC<{at: number; dur: number; text: string}> = ({at, dur, te
   );
 };
 
+// fighting-game HUD: two health bars, the left one drops on each event, K.O. at the end
+const Hud: React.FC<NonNullable<ComedyProps['hud']>> = ({from, to, left, right, events, ko, round}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  if (t < from || t > to) return null;
+  const inS = spring({frame: frame - Math.round(from * fps), fps, config: {damping: 12, stiffness: 160}});
+  const out = interpolate(t, [to - 0.25, to], [1, 0], clamp);
+  let hp = 100, ghost = 100, hitK = 99;
+  for (const e of events) {
+    if (t >= e.at) {
+      const k = t - e.at;
+      ghost = hp; hp = e.hp; hitK = k;
+      ghost = interpolate(k, [0.25, 0.8], [ghost, hp], clamp);
+    }
+  }
+  const shake = hitK < 0.35 ? (rnd(frame * 5) - 0.5) * 18 * (1 - hitK / 0.35) : 0;
+  const low = hp <= 30;
+  const blink = low && Math.floor(t * 6) % 2 === 0;
+  const bar = (pct: number, ghostPct: number, flip: boolean, name: string, flash: boolean) => (
+    <div style={{width: 400, display: 'flex', flexDirection: 'column', alignItems: flip ? 'flex-end' : 'flex-start'}}>
+      <div style={{width: 400, height: 40, background: '#300', border: '5px solid #fff', borderRadius: 8, overflow: 'hidden', position: 'relative',
+        boxShadow: '0 6px 16px rgba(0,0,0,0.5)', transform: flip ? 'scaleX(-1)' : undefined}}>
+        <div style={{position: 'absolute', left: 0, top: 0, bottom: 0, width: `${ghostPct}%`, background: '#fff6'}} />
+        <div style={{position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`,
+          background: flash ? '#fff' : pct <= 30 ? 'linear-gradient(180deg,#ff6b6b,#c40000)' : 'linear-gradient(180deg,#9dff6b,#1fb800)'}} />
+      </div>
+      <div style={{fontFamily: font, fontWeight: 900, fontSize: 40, color: '#fff', textShadow: OUTLINE(4), marginTop: 2}}>{name}</div>
+    </div>
+  );
+  const koK = ko !== undefined ? t - ko : -1;
+  const koS = koK >= 0 ? spring({frame: frame - Math.round(ko! * fps), fps, config: {damping: 6, stiffness: 240}}) : 0;
+  return (
+    <AbsoluteFill style={{opacity: out}}>
+      <div style={{position: 'absolute', top: 120, left: 40, right: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+        transform: `translateY(${(1 - inS) * -200}px)`}}>
+        <div style={{transform: `translateX(${shake}px)`}}>{bar(hp, ghost, false, left, hitK < 0.08 || blink)}</div>
+        <div style={{fontFamily: 'Impact, Poppins, sans-serif', fontWeight: 900, fontSize: 64, color: '#FFE14D', textShadow: OUTLINE(5), marginTop: -6}}>VS</div>
+        {bar(100, 100, true, right, false)}
+      </div>
+      {round && t - from < 1.1 ? (
+        <div style={{position: 'absolute', top: 250, left: 0, right: 0, textAlign: 'center', fontFamily: 'Impact, Poppins, sans-serif', fontSize: 70,
+          color: '#fff', textShadow: OUTLINE(5), opacity: interpolate(t - from, [0, 0.1, 0.9, 1.1], [0, 1, 1, 0], clamp)}}>{round}</div>
+      ) : null}
+      {koK >= 0 ? (
+        <div style={{position: 'absolute', top: 260, left: 0, right: 0, textAlign: 'center', transform: `scale(${0.2 + 0.8 * koS}) rotate(-6deg)`}}>
+          <span style={{fontFamily: 'Impact, Poppins, sans-serif', fontWeight: 900, fontSize: 200, color: '#FF2A2A', letterSpacing: 6,
+            textShadow: OUTLINE(9, '#fff') + ', 0 14px 0 #000'}}>K.O.!</span>
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+// fake system error dialog (generic, no OS logos)
+const ErrorBox: React.FC<{at: number; dur: number; title: string; text: string; y?: number}> = ({at, dur, title, text, y}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const k = frame / fps - at;
+  if (k < 0 || k > dur) return null;
+  const s = spring({frame: frame - Math.round(at * fps), fps, config: {damping: 9, stiffness: 220}});
+  const o = interpolate(k, [dur - 0.15, dur], [1, 0], clamp);
+  // copies stack up like a frozen screen
+  const copies = Math.min(4, 1 + Math.floor(Math.max(0, k - 0.6) / 0.25));
+  return (
+    <AbsoluteFill style={{opacity: o}}>
+      {[...Array(copies)].map((_, i) => (
+        <div key={i} style={{position: 'absolute', left: 110 + i * 34, top: (y ?? 1080) + i * 34, width: 800, transform: i === 0 ? `scale(${s})` : undefined,
+          background: '#ECECEC', border: '3px solid #555', borderRadius: 10, boxShadow: '0 16px 40px rgba(0,0,0,0.5)', overflow: 'hidden'}}>
+          <div style={{background: 'linear-gradient(90deg,#1f4fd1,#3b7bff)', padding: '10px 18px', display: 'flex', justifyContent: 'space-between',
+            fontFamily: font, fontWeight: 800, fontSize: 34, color: '#fff'}}><span>{title}</span><span style={{background: '#e33', padding: '0 14px', borderRadius: 4}}>✕</span></div>
+          <div style={{padding: '22px 26px', display: 'flex', alignItems: 'center', gap: 22}}>
+            <div style={{width: 70, height: 70, borderRadius: 35, background: '#e22', color: '#fff', fontFamily: font, fontWeight: 900, fontSize: 52,
+              display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0}}>✕</div>
+            <div style={{fontFamily: font, fontWeight: 800, fontSize: 44, color: '#111', lineHeight: 1.25}}>{text}</div>
+          </div>
+          <div style={{display: 'flex', justifyContent: 'flex-end', padding: '0 26px 20px'}}>
+            <div style={{border: '3px solid #333', padding: '4px 40px', fontFamily: font, fontWeight: 800, fontSize: 34, background: '#fff'}}>OK</div>
+          </div>
+        </div>
+      ))}
+    </AbsoluteFill>
+  );
+};
+
+// emoji rain: falling, spinning emojis (sides = keep the middle clear for faces)
+const Rain: React.FC<{at: number; dur: number; emojis: string[]; sides?: boolean}> = ({at, dur, emojis, sides}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const k = frame / fps - at;
+  if (k < 0 || k > dur + 1.5) return null;
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none'}}>
+      {[...Array(22)].map((_, i) => {
+        const start = rnd(i + 7) * dur;
+        const kk = k - start;
+        if (kk < 0 || kk > 1.6) return null;
+        let x = rnd(i) * 1000;
+        if (sides) x = i % 2 ? 20 + rnd(i) * 200 : 840 + rnd(i) * 200;
+        const yy = -150 + kk * (1300 + rnd(i + 3) * 700);
+        const size = 80 + rnd(i + 11) * 70;
+        return <div key={i} style={{position: 'absolute', left: x, top: yy, fontFamily: font, fontSize: size,
+          transform: `rotate(${(rnd(i + 5) - 0.5) * 360 * kk}deg)`}}>{emojis[i % emojis.length]}</div>;
+      })}
+    </AbsoluteFill>
+  );
+};
+
 export const ComedyReel: React.FC<ComedyProps> = (p) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -243,6 +354,9 @@ export const ComedyReel: React.FC<ComedyProps> = (p) => {
       {p.rec ? <Rec {...p.rec} /> : null}
       {p.timecard ? <TimeCard {...p.timecard} /> : null}
       {p.ffBadge ? <FfBadge {...p.ffBadge} /> : null}
+      {p.hud ? <Hud {...p.hud} /> : null}
+      {(p.rains ?? []).map((r, i) => <Rain key={`r${i}`} {...r} />)}
+      {(p.errors ?? []).map((e, i) => <ErrorBox key={`e${i}`} {...e} />)}
       {p.hook ? <Hook {...p.hook} /> : null}
       {p.channel && t >= (p.watermarkFrom ?? 0) && !ended ? (
         <div style={{position: 'absolute', top: 70, left: 50, fontFamily: font, fontWeight: 800, fontSize: 34, color: 'rgba(255,255,255,0.8)',

@@ -249,4 +249,15 @@ for at, ms, ln in [(0, (65, 69, 72), .15), (.16, (65, 69, 72, 77), 1.2)]:
     for m in ms: add(td, brass(m, ln), at, 0.4)
 add(td, cymbal(1.3) * 0.5, 0.16)
 save("tada.wav", td)
+# punch: body hit (thump + slap noise)
+tt = t_(0.3); n = rng.uniform(-1, 1, len(tt))
+save("punch.wav", np.sin(2 * np.pi * np.cumsum(90 * np.exp(-tt * 20) + 55) / SR) * np.exp(-tt * 16) + 0.7 * (n - onepole(n, 1200)) * np.exp(-tt * 45))
+# boxing bell: three strikes of a bright inharmonic bell
+bl = np.zeros(int(1.8 * SR))
+for k in range(3):
+    tt = t_(1.2); x = sum(g * np.sin(2 * np.pi * f * tt) * np.exp(-tt * d) for f, g, d in [(880, 1, 3), (2310, .6, 5), (3520, .4, 7), (1320, .5, 4)])
+    add(bl, x, k * 0.22)
+save("bell.wav", bl)
+# error beep (two-tone)
+tt = t_(0.4); save("error.wav", np.sign(np.sin(2 * np.pi * np.where(tt < 0.2, 660, 440) * tt)) * 0.4 * np.minimum(1, (0.4 - tt) / 0.03))
 print("ok", a.out)
