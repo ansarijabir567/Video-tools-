@@ -28,6 +28,7 @@ export type ComedyProps = ReelProps & {
   hud?: {from: number; to: number; left: string; right: string; events: {at: number; hp: number}[]; ko?: number; round?: string};
   errors?: {at: number; dur: number; title: string; text: string; y?: number}[];
   rains?: {at: number; dur: number; emojis: string[]; sides?: boolean}[];
+  whips?: number[];   // scene-change whip: blur + zoom kick around these cut times
   cues?: Cue[];
   channel?: string; watermarkFrom?: number;
   endSeq?: EndSeqProps;
@@ -296,7 +297,7 @@ const Rain: React.FC<{at: number; dur: number; emojis: string[]; sides?: boolean
         const kk = k - start;
         if (kk < 0 || kk > 1.6) return null;
         let x = rnd(i) * 1000;
-        if (sides) x = i % 2 ? 20 + rnd(i) * 200 : 840 + rnd(i) * 200;
+        if (sides) x = i % 2 ? -10 + rnd(i) * 140 : 930 + rnd(i) * 110;
         const yy = -150 + kk * (1300 + rnd(i + 3) * 700);
         const size = 80 + rnd(i + 11) * 70;
         return <div key={i} style={{position: 'absolute', left: x, top: yy, fontFamily: font, fontSize: size,
@@ -340,11 +341,19 @@ export const ComedyReel: React.FC<ComedyProps> = (p) => {
     const k = t - fl;
     if (k >= 0 && k < 0.3) flash = Math.max(flash, interpolate(k, [0, 0.03, 0.3], [0, 0.85, 0], clamp));
   }
+  let blur = 0;
+  for (const w of p.whips ?? []) {
+    const k = t - w;
+    if (k > -0.12 && k < 0.16) {
+      const a = 1 - Math.abs(k) / (k < 0 ? 0.12 : 0.16);
+      blur = Math.max(blur, 16 * a); zoom *= 1 + 0.1 * a; dx += (k < 0 ? -1 : 1) * 60 * a;
+    }
+  }
   const ended = p.endSeq && t >= p.endSeq.at;
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black', overflow: 'hidden'}}>
-      <AbsoluteFill style={{transformOrigin: `${ox}px ${oy}px`, transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${zoom})`}}>
+      <AbsoluteFill style={{transformOrigin: `${ox}px ${oy}px`, transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${zoom})`, filter: blur > 0.5 ? `blur(${blur.toFixed(1)}px)` : undefined}}>
         <HindiReel {...p} layer="base" />
       </AbsoluteFill>
       <HindiReel {...p} layer="captions" />
