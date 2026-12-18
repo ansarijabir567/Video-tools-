@@ -12,6 +12,8 @@ export type EndSeqProps = {
   channel: string;
   avatar?: string;         // square image in the public dir
   tagline?: string;        // on the final card
+  thanks?: string;         // big line that pops in above the final card, e.g. "Thanks for Watching 🙏"
+  thanksSub?: string;      // smaller line under it
   sfx?: {tap?: string; ding?: string; swoosh?: string};
 };
 
@@ -138,6 +140,17 @@ export const EndSequence: React.FC<EndSeqProps> = (p) => {
       {/* final channel card */}
       {k >= T.card ? (
         <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center'}}>
+          {p.thanks ? (() => {
+            const th = sp(T.card + 0.45, {damping: 8, stiffness: 180});
+            return (
+              <div style={{position: 'absolute', top: 230, left: 0, right: 0, textAlign: 'center', opacity: th,
+                transform: `scale(${0.3 + 0.7 * th}) rotate(${-3 + Math.sin(k * 4) * 1.5}deg)`}}>
+                <div style={{fontFamily: font, fontWeight: 900, fontSize: 80, color: '#FFE14D', lineHeight: 1.1, whiteSpace: 'nowrap',
+                  textShadow: '0 0 0 #000, 5px 5px 0 #000, -5px 5px 0 #000, 5px -5px 0 #000, -5px -5px 0 #000, 0 12px 0 #000, 0 0 40px rgba(255,200,60,0.6)'}}>{p.thanks}</div>
+                {p.thanksSub ? <div style={{fontFamily: font, fontWeight: 800, fontSize: 54, color: '#fff', marginTop: 12, textShadow: '0 4px 12px #000'}}>{p.thanksSub}</div> : null}
+              </div>
+            );
+          })() : null}
           <div style={{width: 860, padding: '60px 40px 56px', borderRadius: 48, textAlign: 'center',
             background: 'linear-gradient(160deg, rgba(40,10,14,0.95), rgba(10,10,20,0.95))', border: '3px solid rgba(255,215,120,0.55)',
             boxShadow: '0 0 60px rgba(255,60,60,0.35), 0 30px 80px rgba(0,0,0,0.8)',
