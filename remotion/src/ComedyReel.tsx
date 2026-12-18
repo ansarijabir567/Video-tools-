@@ -28,6 +28,8 @@ export type ComedyProps = ReelProps & {
   hud?: {from: number; to: number; left: string; right: string; events: {at: number; hp: number}[]; ko?: number; round?: string};
   errors?: {at: number; dur: number; title: string; text: string; y?: number}[];
   rains?: {at: number; dur: number; emojis: string[]; sides?: boolean}[];
+  cutaways?: [number, number][];   // meme cutaway ranges: the HUD and title strip hide here
+  strip?: {from: number; to: number; text: string; y?: number};  // persistent white title strip (reference-reel style)
   whips?: number[];   // scene-change whip: blur + zoom kick around these cut times
   cues?: Cue[];
   channel?: string; watermarkFrom?: number;
@@ -307,6 +309,23 @@ const Rain: React.FC<{at: number; dur: number; emojis: string[]; sides?: boolean
   );
 };
 
+// persistent title strip: white band, bold black text, emojis (like the reference reel)
+const Strip: React.FC<{from: number; to: number; text: string; y?: number}> = ({from, to, text, y}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const t = frame / fps;
+  if (t < from || t > to) return null;
+  const inS = spring({frame: frame - Math.round(from * fps), fps, config: {damping: 14, stiffness: 160}});
+  const o = interpolate(t, [to - 0.2, to], [1, 0], clamp);
+  return (
+    <div style={{position: 'absolute', left: 0, right: 0, top: y ?? 1188, height: 92, background: '#fff', opacity: o,
+      transform: `scaleX(${inS})`, display: 'flex', justifyContent: 'center', alignItems: 'center',
+      boxShadow: '0 6px 18px rgba(0,0,0,0.35)'}}>
+      <span style={{fontFamily: font, fontWeight: 900, fontSize: 58, color: '#111', whiteSpace: 'nowrap'}}>{text}</span>
+    </div>
+  );
+};
+
 export const ComedyReel: React.FC<ComedyProps> = (p) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -350,6 +369,7 @@ export const ComedyReel: React.FC<ComedyProps> = (p) => {
     }
   }
   const ended = p.endSeq && t >= p.endSeq.at;
+  const inCut = (p.cutaways ?? []).some(([a, b]) => t >= a && t < b);
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black', overflow: 'hidden'}}>
@@ -363,7 +383,8 @@ export const ComedyReel: React.FC<ComedyProps> = (p) => {
       {p.rec ? <Rec {...p.rec} /> : null}
       {p.timecard ? <TimeCard {...p.timecard} /> : null}
       {p.ffBadge ? <FfBadge {...p.ffBadge} /> : null}
-      {p.hud ? <Hud {...p.hud} /> : null}
+      {p.hud && !inCut ? <Hud {...p.hud} /> : null}
+      {p.strip && !inCut ? <Strip {...p.strip} /> : null}
       {(p.rains ?? []).map((r, i) => <Rain key={`r${i}`} {...r} />)}
       {(p.errors ?? []).map((e, i) => <ErrorBox key={`e${i}`} {...e} />)}
       {p.hook ? <Hook {...p.hook} /> : null}
