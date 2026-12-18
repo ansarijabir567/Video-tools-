@@ -33,6 +33,7 @@ export type ReelProps = {
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
+  layer?: 'all' | 'base' | 'captions'; // base = video + audio only, captions = captions only (so a zoom on the base leaves captions put)
 };
 
 type Word = {text: string; start: number; end: number; key: boolean};
@@ -106,6 +107,15 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
   const keyWordTimes = p.phrases.flatMap((ph) => toWords(ph, p.keywords)).filter((w) => w.key).map((w) => w.start);
 
+  const layer = p.layer ?? 'all';
+  const captions = p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
+    <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
+      font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
+      top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
+      weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}} />
+  ));
+  if (layer === 'captions') return <AbsoluteFill>{captions}</AbsoluteFill>;
+
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
       <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
@@ -137,12 +147,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
-      {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (
-        <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
-          font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
-          top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
-          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}} />
-      ))}
+      {layer === 'all' ? captions : null}
     </AbsoluteFill>
   );
 };

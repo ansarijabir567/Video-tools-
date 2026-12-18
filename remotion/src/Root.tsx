@@ -4,6 +4,8 @@ import {KineticCaptions, CaptionProps} from './KineticCaptions';
 import {HindiReel, ReelProps} from './HindiReel';
 import {GhostStory, GhostProps} from './GhostStory';
 import {Cover, CoverProps} from './Cover';
+import {ComedyReel, ComedyProps} from './ComedyReel';
+import {ComedyCover, ComedyCoverProps} from './ComedyCover';
 
 const FPS = 30;
 const sample: CaptionProps = {
@@ -53,7 +55,19 @@ export const RemotionRoot: React.FC = () => (
       title: 'भूत वाली कहानी', titleEnd: 3} as GhostProps}
     calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
   />
+  <Composition
+    id="ComedyReel"
+    component={ComedyReel}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={300}
+    defaultProps={{video: 'edited.mp4', duration: 10, phrases: [], keywords: [], transitions: [], xfade: 0.25} as ComedyProps}
+    calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})}
+  />
   <Still id="Cover" component={Cover} width={1080} height={1920}
     defaultProps={{image: 'cover_base.jpg', title: 'भूत वाली कहानी', shout: 'डर जाओगे!'} as CoverProps} />
+  <Still id="ComedyCover" component={ComedyCover} width={1080} height={1920}
+    defaultProps={{subject: 'cover/kid_boost.png', title: 'टेक्नोलॉजी', shout: 'छोटू की चालाकी'} as ComedyCoverProps} />
   </>
 );

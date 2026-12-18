@@ -6,6 +6,8 @@ import {AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile, use
 export type EndSeqProps = {
   at: number;              // start (s)
   question?: string;       // big line at the top, e.g. "डर लगा?"
+  questionColor?: string;  // default horror red
+  questionSize?: number;   // default 160
   ask?: string;            // smaller line under it
   channel: string;
   avatar?: string;         // square image in the public dir
@@ -77,7 +79,7 @@ export const EndSequence: React.FC<EndSeqProps> = (p) => {
       {p.question ? (
         <div style={{position: 'absolute', top: 230, left: 0, right: 0, textAlign: 'center', transform: `scale(${qIn})`,
           opacity: interpolate(k, [T.card - 0.2, T.card], [1, 0], clamp)}}>
-          <div style={{fontFamily: font, fontWeight: 900, fontSize: 160, color: '#FF3B3B', textShadow: '0 0 30px rgba(255,0,0,0.8), 0 10px 0 #000'}}>{p.question}</div>
+          <div style={{fontFamily: font, fontWeight: 900, fontSize: p.questionSize ?? 160, color: p.questionColor ?? '#FF3B3B', textShadow: p.questionColor ? '0 0 26px rgba(0,0,0,0.55), 0 10px 0 #000' : '0 0 30px rgba(255,0,0,0.8), 0 10px 0 #000'}}>{p.question}</div>
           {p.ask ? <div style={{fontFamily: font, fontWeight: 800, fontSize: 58, color: '#fff', textShadow: '0 4px 14px #000'}}>{p.ask}</div> : null}
         </div>
       ) : null}
