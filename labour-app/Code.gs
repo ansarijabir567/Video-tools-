@@ -291,7 +291,7 @@ const ACTIONS = {
     const name = id => sites[id] ? sites[id].name : '';
     return {
       worker: w, prev: money_(prev),
-      att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, ot: num_(x.ot), pay: pay1_(x), site: name(x.site) })),
+      att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, ot: num_(x.ot), pay: pay1_(x), site: name(x.site), siteId: x.site })),
       pay: p.filter(x => x.date >= from).map(x => ({ id: x.id, date: x.date, amount: num_(x.amount), note: x.note, by: x.by, giver: x.giver }))
     };
   },
