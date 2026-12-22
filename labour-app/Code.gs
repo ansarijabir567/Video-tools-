@@ -8,10 +8,12 @@ const TABLES = {
   Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active', 'skilledOt', 'unskilledOt'],
   Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active'],
   Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at', 'ot', 'hrs'],
-  Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted'],
+  Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted', 'giver'],
   Visits: ['id', 'date', 'site', 'lat', 'lng', 'dist', 'by', 'at'],
   Bills: ['id', 'no', 'date', 'from', 'to', 'sites', 'total', 'data', 'deleted'],
   Receipts: ['id', 'bill', 'date', 'amount', 'note', 'by', 'at', 'deleted'],
+  Rates: ['id', 'site', 'month', 'S', 'U', 'SO', 'UO'],
+  Counts: ['id', 'date', 'site', 'mason', 'carpenter', 'fitter', 'supervisor', 'helper', 'ot', 'by', 'at'],
   Settings: ['id', 'value']
 };
 const CATS = ['helper', 'mason', 'fitter', 'carpenter', 'supervisor'];
@@ -20,7 +22,7 @@ const DEFAULTS = {
   company: '', address: '', gstin: '', gst: '0', editDays: '3', dayHours: '8',
   types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
 };
-const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveRates', 'importAll', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt'];
+const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveRates', 'importAll', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt', 'saveCounts', 'deleteCount', 'claim'];
 
 /* ---------- शुरू करना ---------- */
 
@@ -122,6 +124,16 @@ function api(action, token, data) {
   try {
     data = data || {};
     if (action === 'login') return { ok: true, data: login_(data) };
+    if (action === 'status') return { ok: true, data: { ready: read_('Users').length > 0 } };
+    if (action === 'claim') {
+      // नया लिंक पहली बार खुलने पर मालिक का खाता। एक भी खाता बनने के बाद यह रास्ता बंद है।
+      lock = LockService.getScriptLock(); lock.waitLock(20000);
+      if (read_('Users').length) throw new Error('मालिक का खाता पहले से बना है');
+      createOwner_(data.name, data.pin);
+      try { nightly_(); } catch (e) { /* रात वाली शीट बाद में मेनू से चालू हो सकती है */ }
+      SpreadsheetApp.flush(); memo_ = {};
+      return { ok: true, data: login_(data) };
+    }
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) throw new Error('गलत अनुरोध');
     if (WRITES.indexOf(action) >= 0) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
     const u = auth_(token);
@@ -162,27 +174,31 @@ const ACTIONS = {
       const v = visits.find(x => x.site === s.id);
       return { site: s.id, marked: a.length, present: a.filter(x => num_(x.p) > 0).length, dist: v ? v.dist : '', lat: v ? v.lat : '', lng: v ? v.lng : '', by: a.length ? a[a.length - 1].by : '' };
     });
+    const giver = giver_(u, d);
     if (!d.site) return { overview: overview, rows: [] };
     needSite_(u, d.site);
+    const m0 = date.slice(0, 7);
     const y = addDays_(date, -1), bal = balances_(att, pay);
     const rows = read_('Workers').filter(w => (w.site === d.site && w.active === '1') || att.some(a => a.worker === w.id && a.site === d.site && a.date === date && a.p !== ''))
       .map(w => {
         const get = dt => att.find(a => a.worker === w.id && a.site === d.site && a.date === dt);
         const t = get(date), k = get(y);
-        const adv = pay.find(p => p.id === advId_(date, d.site, w.id));
+        const adv = advance_(pay, date, d.site, w.id, giver), adv2 = advance_(pay, date, d.site, w.id, giver === 'O' ? 'S' : 'O');
+        const mine = att.filter(a => a.worker === w.id && a.p !== '' && a.date.slice(0, 7) === m0 && a.date <= date);
         return {
-          id: w.id, name: w.name, cat: w.cat, p: t ? t.p : '', ot: t ? num_(t.ot) : 0, adv: adv ? num_(adv.amount) : 0,
+          id: w.id, name: w.name, cat: w.cat, p: t ? t.p : '', ot: t ? num_(t.ot) : 0, adv: adv ? num_(adv.amount) : 0, adv2: adv2 ? num_(adv2.amount) : 0, wage: num_(t ? t.wage : w.wage), hrs: num_(t && t.hrs ? t.hrs : settings_().dayHours),
+          mdays: sum_(mine, a => num_(a.p)), mot: sum_(mine, a => num_(a.ot)), mpay: money_(sum_(mine, pay1_)),
           yp: k ? k.p : '', yot: k ? num_(k.ot) : 0, yadv: sum_(pay.filter(p => p.worker === w.id && p.date === y), p => num_(p.amount)),
           bal: money_(num_(w.opening) + (bal[w.id] || 0))
         };
       });
-    return { overview: overview, rows: rows };
+    return { overview: overview, rows: rows, giver: giver };
   },
 
   saveDay: function (u, d) {
     const date = date_(d.date);
     needSite_(u, d.site); needDate_(u, date);
-    const workers = index_(read_('Workers')), att = read_('Attendance'), old = index_(att), oldPay = index_(read_('Payments'));
+    const workers = index_(read_('Workers')), att = read_('Attendance'), old = index_(att), allPay = read_('Payments'), giver = giver_(u, d);
     const A = [], P = [], at = now_(), hrs = settings_().dayHours;
     if (!Array.isArray(d.rows) || d.rows.length > 1000) throw new Error('गलत सूची');
     d.rows.forEach(r => {
@@ -199,8 +215,9 @@ const ACTIONS = {
         if (p !== '' || had) A.push({ id: key, date: date, site: d.site, worker: w.id, cat: had ? had.cat : w.cat, p: p, wage: had ? had.wage : w.wage, by: u.name, at: at, ot: ot, hrs: had && had.hrs ? had.hrs : hrs });
       }
       if (r.adv !== undefined) {
-        const id = advId_(date, d.site, w.id), amount = amount_(r.adv, true);
-        if (amount || oldPay[id]) P.push({ id: id, date: date, worker: w.id, site: d.site, amount: amount, note: 'एडवांस', by: u.name, at: at, deleted: amount ? '' : '1' });
+        const had = advance_(allPay, date, d.site, w.id, giver), id = had ? had.id : advId_(date, d.site, w.id) + '|' + giver, amount = amount_(r.adv, true);
+        if (had) needPay_(u, had);
+        if (amount || had) P.push({ giver: giver, id: id, date: date, worker: w.id, site: d.site, amount: amount, note: 'एडवांस', by: u.name, at: at, deleted: amount ? '' : '1' });
       }
     });
     put_('Attendance', A); put_('Payments', P);
@@ -219,7 +236,7 @@ const ACTIONS = {
     const aBy = group_(att, 'worker'), pBy = group_(pay, 'worker');
     const rows = read_('Workers').filter(w => canWorker_(u, w)).map(w => {
       const a = aBy[w.id] || [], p = pBy[w.id] || [];
-      const r = { id: w.id, name: w.name, cat: w.cat, site: w.site, days: 0, ot: 0, present: 0, absent: 0, prev: num_(w.opening), earned: 0, paid: 0 };
+      const r = { id: w.id, name: w.name, cat: w.cat, site: w.site, days: 0, ot: 0, present: 0, absent: 0, prev: num_(w.opening), earned: 0, paid: 0, paidO: 0, paidS: 0 };
       let here = w.site === d.site || !d.site, moved = false;
       a.forEach(x => {
         if (x.p === '' || x.date > to) return;
@@ -229,8 +246,8 @@ const ACTIONS = {
         moved = true; r.days += num_(x.p); r.ot += num_(x.ot); r.earned += v;
         if (num_(x.p) > 0) r.present++; else r.absent++;
       });
-      p.forEach(x => { if (x.date > to) return; if (x.date < from) r.prev -= num_(x.amount); else { r.paid += num_(x.amount); moved = true; } });
-      ['prev', 'earned', 'paid'].forEach(k => { r[k] = money_(r[k]); });
+      p.forEach(x => { if (x.date > to) return; if (x.date < from) r.prev -= num_(x.amount); else { r.paid += num_(x.amount); r['paid' + x.giver] += num_(x.amount); moved = true; } });
+      ['prev', 'earned', 'paid', 'paidO', 'paidS'].forEach(k => { r[k] = money_(r[k]); });
       r.bal = money_(r.prev + r.earned - r.paid);
       return here && (w.active === '1' || moved || r.bal) ? r : null;
     }).filter(Boolean);
@@ -241,13 +258,15 @@ const ACTIONS = {
       return {
         id: s.id, days: sum_(a, x => num_(x.p)), ot: sum_(a, x => num_(x.ot)), earned: money_(sum_(a, pay1_)),
         paid: money_(sum_(pay.filter(x => x.site === s.id && inRange(x)), x => num_(x.amount))),
+        paidO: money_(sum_(pay.filter(x => x.site === s.id && x.giver === 'O' && inRange(x)), x => num_(x.amount))),
+        paidS: money_(sum_(pay.filter(x => x.site === s.id && x.giver === 'S' && inRange(x)), x => num_(x.amount))),
         due: money_(sum_(l, r => Math.max(r.bal, 0))), short: money_(sum_(l, r => Math.max(-r.bal, 0)))
       };
     });
     if (u.role === 'owner') {
       const cfg = settings_(), by = index_(read_('Sites'));
       sites.forEach(s => {
-        s.bill = siteBill_(att.filter(x => x.site === s.id && x.p !== '' && inRange(x)), by[s.id], cfg).total;
+        s.bill = siteBill_(billAtt_(att, s.id, from, to, cfg), siteAt_(by[s.id], to), cfg).total;
         s.save = money_(s.bill - s.earned);
       });
     }
@@ -273,7 +292,7 @@ const ACTIONS = {
     return {
       worker: w, prev: money_(prev),
       att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, ot: num_(x.ot), pay: pay1_(x), site: name(x.site) })),
-      pay: p.filter(x => x.date >= from).map(x => ({ id: x.id, date: x.date, amount: num_(x.amount), note: x.note, by: x.by }))
+      pay: p.filter(x => x.date >= from).map(x => ({ id: x.id, date: x.date, amount: num_(x.amount), note: x.note, by: x.by, giver: x.giver }))
     };
   },
 
@@ -282,14 +301,14 @@ const ACTIONS = {
     needDate_(u, date);
     if (!/^[a-z0-9]{8,40}$/.test(d.id || '')) throw new Error('गलत अनुरोध');
     if (index_(read_('Payments'))[d.id]) return true;
-    put_('Payments', [{ id: d.id, date: date, worker: w.id, site: w.site, amount: amount_(d.amount), note: text_(d.note, 100), by: u.name, at: now_(), deleted: '' }]);
+    put_('Payments', [{ id: d.id, date: date, worker: w.id, site: w.site, amount: amount_(d.amount), note: text_(d.note, 100), by: u.name, at: now_(), deleted: '', giver: giver_(u, d) }]);
     return true;
   },
 
   deletePayment: function (u, d) {
     const p = index_(read_('Payments'))[d.id];
     if (!p) throw new Error('पेमेंट नहीं मिला');
-    needWorker_(u, p.worker); needDate_(u, p.date);
+    needWorker_(u, p.worker); needDate_(u, p.date); needPay_(u, p);
     p.deleted = '1'; p.by = u.name; p.at = now_();
     put_('Payments', [p]);
     return true;
@@ -301,8 +320,9 @@ const ACTIONS = {
     if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
     const workers = index_(read_('Workers')), att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
     const sites = read_('Sites').filter(x => (d.sites || []).indexOf(x.id) >= 0).map(x => {
-      const mine = att.filter(a => a.site === x.id), t = siteBill_(mine, x, s);
-      return { id: x.id, name: x.name, client: x.client, lines: t.lines, sums: t.sums, own: t.own, total: t.total, rows: roster_(mine, workers) };
+      const all = billAtt_(att, x.id, from, to, s), mine = all.filter(a => !a.count), t = siteBill_(all, siteAt_(x, to), s);
+      return { id: x.id, name: x.name, client: x.client, lines: t.lines, sums: t.sums, own: t.own, total: t.total, rows: roster_(mine, workers), hours: num_(s.dayHours),
+        counts: read_('Counts').filter(c => c.site === x.id && c.date >= from && c.date <= to).sort((a, b) => a.date < b.date ? -1 : 1).map(c => ({ id: c.id, date: c.date, ot: num_(c.ot), n: { mason: num_(c.mason), carpenter: num_(c.carpenter), fitter: num_(c.fitter), supervisor: num_(c.supervisor), helper: num_(c.helper) } })) };
     });
     const sub = money_(sum_(sites, x => x.total)), gst = money_(sub * num_(s.gst) / 100);
     const saved = read_('Bills').filter(b => b.deleted !== '1');
@@ -325,11 +345,62 @@ const ACTIONS = {
     if (!b.total) throw new Error('इस बिल की रकम शून्य है');
     if (money_(d.total) !== b.total) throw new Error('हिसाब बीच में बदल गया है। बिल दोबारा बनाएँ।');
     if (read_('Bills').some(x => x.deleted !== '1' && lower_(x.no) === lower_(no))) throw new Error('यह बिल नंबर पहले से है');
-    b.sites.forEach(s => { delete s.rows; });
+    b.sites.forEach(s => { delete s.rows; delete s.counts; });
     delete b.overlap;
     b.no = no; b.date = today_();
     put_('Bills', [{ id: id_(), no: no, date: b.date, from: b.from, to: b.to, sites: b.sites.map(s => s.id).join(','), total: b.total, data: JSON.stringify(b), deleted: '' }]);
     return true;
+  },
+
+  /* कंपनी को दी गई गिनती (नाम के बिना)। जिस दिन की गिनती भरी है, कंपनी का बिल उसी से बनता है,
+     बाकी दिन लेबर की हाज़िरी से। लेबर के हिसाब पर इसका असर नहीं। */
+  saveCounts: function (u, d) {
+    owner_(u);
+    if (!Array.isArray(d.rows) || !d.rows.length || d.rows.length > 500) throw new Error('गलत सूची');
+    const at = now_(), t = today_();
+    put_('Counts', d.rows.map(r => {
+      const date = date_(r.date); needSite_(u, r.site);
+      if (date > t) throw new Error('आगे की तारीख नहीं चलेगी: ' + date);
+      const o = { id: date + '|' + r.site, date: date, site: r.site, ot: num_(r.ot), by: u.name, at: at };
+      if (!(o.ot >= 0 && o.ot <= 16)) throw new Error('OT 0 से 16 घंटे के बीच रखें');
+      CATS.forEach(c => { const n = num_(r.n && r.n[c]); if (!(n >= 0 && n <= 1000 && n * 2 % 1 === 0)) throw new Error('गिनती गलत है'); o[c] = n; });
+      return o;
+    }));
+    return true;
+  },
+
+  deleteCount: function (u, d) {
+    owner_(u);
+    const c = index_(read_('Counts'))[d.id];
+    if (!c) throw new Error('गिनती नहीं मिली');
+    // खाली तारीख वाली लाइन किसी हिसाब में नहीं आती
+    put_('Counts', [Object.assign(c, { date: '' })]);
+    return true;
+  },
+
+  /* मालिक का पूरा हिसाब, हर महीने की एक लाइन */
+  summary: function (u) {
+    owner_(u);
+    const att = read_('Attendance').filter(a => a.p !== ''), pay = payments_(), cfg = settings_(), sites = read_('Sites'), M = {};
+    const m = k => M[k] || (M[k] = { month: k, days: 0, ot: 0, labour: 0, paidO: 0, paidS: 0, bill: 0, got: 0 });
+    att.forEach(a => { const x = m(a.date.slice(0, 7)); x.days += num_(a.p); x.ot += num_(a.ot); x.labour += pay1_(a); });
+    pay.forEach(p => { m(p.date.slice(0, 7))['paid' + p.giver] += num_(p.amount); });
+    const got = read_('Receipts').filter(r => r.deleted !== '1');
+    got.forEach(r => { m(r.date.slice(0, 7)).got += num_(r.amount); });
+    read_('Counts').forEach(c => { if (c.date) m(c.date.slice(0, 7)); });
+    const by = group_(att, 'site');
+    Object.keys(M).forEach(k => {
+      const from = k + '-01', to = monthEnd_(k), x = M[k];
+      sites.forEach(s => { x.bill += siteBill_(billAtt_(by[s.id] || [], s.id, from, to, cfg), siteAt_(s, to), cfg).total; });
+      ['labour', 'paidO', 'paidS', 'bill', 'got'].forEach(f => { x[f] = money_(x[f]); });
+      x.save = money_(x.bill - x.labour);
+    });
+    const b = balances_(att, pay), bal = read_('Workers').map(w => num_(w.opening) + (b[w.id] || 0)), live = index_(read_('Bills').filter(x => x.deleted !== '1'));
+    return {
+      months: Object.keys(M).sort().reverse().map(k => M[k]),
+      due: money_(sum_(bal, n => Math.max(n, 0))), short: money_(sum_(bal, n => Math.max(-n, 0))),
+      company: money_(sum_(Object.keys(live), k => num_(live[k].total)) - sum_(got.filter(r => live[r.bill]), r => num_(r.amount)))
+    };
   },
 
   /* कंपनी से बिल का मिला पैसा */
@@ -363,7 +434,9 @@ const ACTIONS = {
   saveSite: function (u, d) {
     owner_(u);
     const old = existing_('Sites', d.id);
-    put_('Sites', [{ id: old ? old.id : id_(), name: text_(d.name, 80, 'साइट का नाम'), client: text_(d.client, 100), lat: coord_(d.lat, 90), lng: coord_(d.lng, 180), skilled: amount_(d.skilled, true), unskilled: amount_(d.unskilled, true), active: d.active ? '1' : '0', skilledOt: d.skilledOt === '' || d.skilledOt == null ? '' : amount_(d.skilledOt, true), unskilledOt: d.unskilledOt === '' || d.unskilledOt == null ? '' : amount_(d.unskilledOt, true) }]);
+    const now = { id: old ? old.id : id_(), name: text_(d.name, 80, 'साइट का नाम'), client: text_(d.client, 100), lat: coord_(d.lat, 90), lng: coord_(d.lng, 180), skilled: amount_(d.skilled, true), unskilled: amount_(d.unskilled, true), active: d.active ? '1' : '0', skilledOt: d.skilledOt === '' || d.skilledOt == null ? '' : amount_(d.skilledOt, true), unskilledOt: d.unskilledOt === '' || d.unskilledOt == null ? '' : amount_(d.unskilledOt, true) };
+    put_('Sites', [now]);
+    if (old && ['skilled', 'unskilled', 'skilledOt', 'unskilledOt'].some(k => String(old[k]) !== String(now[k]))) setRates_(old, today_().slice(0, 7), now);
     return ACTIONS.boot(u);
   },
 
@@ -373,8 +446,9 @@ const ACTIONS = {
     const x = existing_('Sites', d.id), r = d.rates || {};
     if (!x) throw new Error('साइट नहीं मिली');
     const opt = v => v === '' || v == null ? '' : amount_(v, true);
-    x.skilled = amount_(r.S, true); x.unskilled = amount_(r.U, true); x.skilledOt = opt(r.SO); x.unskilledOt = opt(r.UO);
-    put_('Sites', [x]);
+    const n = { skilled: String(amount_(r.S, true)), unskilled: String(amount_(r.U, true)), skilledOt: String(opt(r.SO)), unskilledOt: String(opt(r.UO)) };
+    const month = d.month ? date_(d.month + '-01').slice(0, 7) : today_().slice(0, 7);
+    if (setRates_(x, month, n)) put_('Sites', [Object.assign({}, x, n)]);
     return true;
   },
 
@@ -540,7 +614,46 @@ function advId_(date, site, worker) { return 'A|' + date + '|' + site + '|' + wo
 function sum_(list, f) { return list.reduce((t, x) => t + f(x), 0); }
 function index_(list) { const o = Object.create(null); list.forEach(x => { o[x.id] = x; }); return o; }
 function group_(list, k) { const o = Object.create(null); list.forEach(x => { (o[x[k]] = o[x[k]] || []).push(x); }); return o; }
-function payments_() { return read_('Payments').filter(p => p.deleted !== '1'); }
+function payments_() {
+  const own = owners_();
+  return read_('Payments').filter(p => p.deleted !== '1').map(p => p.giver ? p : Object.assign({}, p, { giver: own[p.by] ? 'O' : 'S' }));
+}
+/* पैसा किसने दिया: O = कॉन्ट्रैक्टर, S = सुपरवाइज़र */
+function giver_(u, d) { return d.giver === 'O' || d.giver === 'S' ? d.giver : u.role === 'owner' ? 'O' : 'S'; }
+function owners_() { const o = Object.create(null); read_('Users').forEach(x => { if (x.role === 'owner') o[x.name] = true; }); return o; }
+function advance_(pay, date, site, worker, giver) {
+  const id = advId_(date, site, worker), own = owners_();
+  return pay.find(p => p.id === id + '|' + giver) || pay.find(p => p.id === id && (p.giver || (own[p.by] ? 'O' : 'S')) === giver);
+}
+function needPay_(u, p) {
+  if (u.role !== 'owner' && p.deleted !== '1' && owners_()[p.by]) throw new Error('यह पेमेंट मालिक ने डाला है, वही बदल सकता है');
+}
+/* साइट का उस महीने का रेट। रेट बदलने से पुराने महीने नहीं बदलते। */
+function siteAt_(site, date) {
+  const m = date.slice(0, 7), r = read_('Rates').filter(x => x.site === site.id && x.month <= m).sort((a, b) => a.month < b.month ? 1 : -1)[0];
+  return r ? Object.assign({}, site, { skilled: r.S, unskilled: r.U, skilledOt: r.SO, unskilledOt: r.UO }) : site;
+}
+function setRates_(site, month, n) {
+  const row = (m, x) => ({ id: site.id + '|' + m, site: site.id, month: m, S: x.skilled, U: x.unskilled, SO: x.skilledOt, UO: x.unskilledOt });
+  const old = read_('Rates').filter(x => x.site === site.id), had = num_(site.skilled) || num_(site.unskilled);
+  const put = [];
+  const base = old.find(x => x.month === '0000-00');
+  // पहली बार रेट एक-एक करके भरे जाते हैं, इसलिए अधूरा शुरुआती रेट भी साथ में पूरा होता है
+  if (!old.length) put.push(row('0000-00', had ? site : n));
+  else if (base && (!num_(base.S) || !num_(base.U))) put.push(row('0000-00', n));
+  if (old.length || had) put.push(row(month, n));
+  put_('Rates', put);
+  return !old.some(x => x.month > month);
+}
+/* कंपनी के बिल की हाज़िरी: जिस दिन गिनती भरी है वहाँ गिनती, बाकी दिन नाम वाली हाज़िरी */
+function billAtt_(att, site, from, to, cfg) {
+  const counts = read_('Counts').filter(c => c.site === site && c.date >= from && c.date <= to), day = Object.create(null), out = [];
+  counts.forEach(c => {
+    day[c.date] = true;
+    CATS.forEach(k => { const n = num_(c[k]); if (n) out.push({ count: true, date: c.date, cat: k, p: n, ot: n * num_(c.ot), hrs: cfg.dayHours }); });
+  });
+  return att.filter(a => a.site === site && a.p !== '' && a.date >= from && a.date <= to && !day[a.date]).concat(out);
+}
 function settings_() {
   const s = Object.assign({}, DEFAULTS);
   read_('Settings').forEach(r => { s[r.id] = r.value; });

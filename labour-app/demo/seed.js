@@ -11,10 +11,10 @@ function seed() {
   people.forEach((p, i) => go('saveWorker', o, { name: p[0], cat: p[1], wage: p[2], site: sites[p[3]], opening: i === 1 ? -1200 : i === 3 ? 2500 : 0, active: true }));
   [['सुपरवाइज़र 1', 0], ['सुपरवाइज़र 2', 1]].forEach(u => go('saveUser', o, { name: u[0], pin: '222222', role: 'supervisor', sites: [sites[u[1]]], active: true }));
   const w = go('boot', o).workers, t = today_();
-  for (let k = 40; k >= 0; k--) sites.forEach((s, si) => {
+  for (let k = 70; k >= 0; k--) sites.forEach((s, si) => {
     if (!k && si === 2) return;
     const rows = w.filter(x => x.site === s).map((x, i) => ({ id: x.id, p: ['1', '1', '1', '1', '1', '0', '1', '0.5', '1', '1', '1'][(i * 4 + k * 3 + si) % 11], ot: (i * 4 + k * 3 + si) % 11 % 2 && [5, 7].indexOf((i * 4 + k * 3 + si) % 11) >= 0 || k % 7 === 0 ? '' : i === 4 && k % 6 === 0 ? 5 : 3, adv: (i + k + si) % 9 === 0 ? 500 : (i === 1 && k % 4 === 0 ? 1500 : '') }));
     const site = go('boot', o).sites[si];
-    go('saveDay', o, { date: addDays_(t, -k), site: s, rows: rows, loc: { lat: Number(site.lat) + .0006 * (si + 1), lng: Number(site.lng) } });
+    go('saveDay', o, { giver: k % 3 ? 'S' : 'O', date: addDays_(t, -k), site: s, rows: rows, loc: { lat: Number(site.lat) + .0006 * (si + 1), lng: Number(site.lng) } });
   });
 }

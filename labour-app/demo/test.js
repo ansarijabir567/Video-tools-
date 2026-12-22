@@ -70,6 +70,24 @@ T.autoReport(); T.autoReport();
 const m = t.slice(0, 7), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).toISOString().slice(0, 10), cb = T.MEM['कंपनी बिल ' + m].d;
 assert.equal(cb[cb.length - 1][5], go('bill', o, { from: m + '-01', to: last, sites: [A, B] }).total); assert.equal(cb.filter(r => r[0] === 'कुल बिल').length, 1);
 assert(T.MEM['लेबर ' + m].d.some(r => r[0] === 'H' && r[4] === 4));
+// एडवांस किसने दिया: दोनों अलग रहते हैं, और मालिक की एंट्री सुपरवाइज़र नहीं बदल सकता
+go('saveDay', o, { date: t, site: A, rows: [{ id: H, adv: '70' }] });
+let dd = go('day', s, { date: t, site: A }).rows[0]; assert.deepEqual([dd.adv, dd.adv2], [900, 70]);
+no('saveDay', s, { date: t, site: A, giver: 'O', rows: [{ id: H, adv: '5' }] }, /मालिक ने/);
+const lr = go('ledger', o, { from: t, to: t }).rows.find(x => x.id === H); assert.deepEqual([lr.paidO, lr.paidS, lr.paid], [70, 900, 970]);
+no('deletePayment', s, { id: go('card', s, { worker: H, from: t, to: t }).pay.find(p => p.giver === 'O').id }, /मालिक ने/);
+// कंपनी की गिनती उस दिन के नामों की जगह लेती है, लेबर का हिसाब वही रहता है
+const lb = go('ledger', o, { from: t, to: t }).rows.map(x => x.bal);
+go('saveCounts', o, { rows: [{ date: t, site: A, n: { mason: 1, carpenter: 5, fitter: 3, supervisor: 2, helper: 10 }, ot: 3 }] });
+let cbill = go('bill', o, { from: t, to: t, sites: [A] }); assert.deepEqual(cbill.sites[0].sums.map(x => x.qty), [11, 10, 33, 30]); assert.equal(cbill.sites[0].rows.length, 0);
+assert.deepEqual(go('ledger', o, { from: t, to: t }).rows.map(x => x.bal), lb); no('saveCounts', s, { rows: [] }, /मालिक/); no('summary', s, {}, /मालिक/);
+const sm = go('summary', o); assert.equal(Math.round(sm.months.reduce((q, x) => q + x.labour, 0)), Math.round(go('ledger', o, { from: '2020-01-01', to: t }).rows.reduce((q, r) => q + r.earned, 0)));
+go('deleteCount', o, { id: t + '|' + A }); assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).total, 1100);
+// इस महीने रेट बदलने पर पिछले महीने का बिल नहीं बदलता
+const pm = T.addDays_(t.slice(0, 7) + '-01', -1); go('saveDay', o, { date: pm, site: A, rows: [{ id: H, p: '1' }] });
+const pb = go('bill', o, { from: pm, to: pm, sites: [A] }).total; go('saveRates', o, { id: A, rates: { S: 5000, U: 5000, SO: '', UO: '' } });
+assert.equal(go('bill', o, { from: pm, to: pm, sites: [A] }).total, pb); assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sites[0].sums[1].rate, 5000);
+no('claim', '', { name: 'X', pin: '999999' }, /पहले से/);
 // PIN बदलने पर पुराना लॉगिन बंद, 5 गलत PIN पर ताला
 go('saveUser', o, { id: go('boot', o).users[1].id, name: 'Sup', pin: '333333', role: 'supervisor', sites: [A], active: true }); no('boot', s, {}, /LOGIN/);
 for (let i = 0; i < 5; i++) no('login', '', { name: 'Sup', pin: '0' }, /गलत है/); no('login', '', { name: 'Sup', pin: '333333' }, /15 मिनट/);

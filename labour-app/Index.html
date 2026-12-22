@@ -17,7 +17,7 @@ header{background:var(--top);color:#fff;padding:14px max(16px,calc(50vw - 500px)
 h1{font-size:25px;line-height:1.15;margin:0}h2{font-size:23px;line-height:1.2;margin:26px 0 10px}h3{font-size:18px;margin:20px 0 6px}
 .brand button{background:none;color:var(--lime);border:0;padding:0 4px}
 nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
-nav button{flex:1 0 auto;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;color:#cfe3d8;padding:0 12px}
+nav button{flex:1 0 auto;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;color:#cfe3d8;padding:0 8px}
 nav button[aria-current=page]{color:#fff;border-color:var(--lime);font-weight:700}
 main{padding:14px max(16px,calc(50vw - 500px)) 110px}
 textarea{width:100%;resize:vertical}button,.btn,input,select,textarea{font:inherit;font-size:17px;min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:6px 12px}
@@ -44,7 +44,7 @@ label{display:block;font-size:15px;color:var(--soft)}label.tick{display:flex;gap
 .bar>*{flex:1}
 table{border-collapse:collapse;width:100%}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
 th{font-size:14px;color:var(--soft);font-weight:600}th:first-child,td:first-child{text-align:start;white-space:normal}
-tr[data-id]{cursor:pointer}tfoot td{font-weight:700;border-bottom:0}.scroll{overflow-x:auto}
+.scroll td:first-child{min-width:104px}tr[data-id]{cursor:pointer}tfoot td{font-weight:700;border-bottom:0}.scroll{overflow-x:auto}
 .short{color:var(--bad);font-weight:700}.link{background:none;border:0;padding:0;min-height:44px;text-align:start;text-decoration:underline;justify-content:start}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 18px;margin:14px 0}
 .sum div{color:var(--soft);font-size:15px}.sum b{display:block;font-size:25px;line-height:1.2;color:var(--ink)}.sum b.short{color:var(--bad)}
@@ -53,7 +53,7 @@ dialog::backdrop{background:#001a16b3}dialog h2{margin-top:0}form{display:grid;g
 #msg{position:fixed;inset:10px 16px auto;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px;z-index:9}
 .err{color:var(--bad);font-weight:600}.demo{background:var(--lime);color:#00332c;padding:8px max(16px,calc(50vw - 500px));font-size:15px}
 .demo button{min-height:44px;background:#fff;color:#00332c;border-color:#9fb58c;margin:4px 6px 0 0}
-.rates{margin:10px 0 18px}.rates input{width:84px;text-align:end;padding:4px 8px;background:light-dark(#fff9d6,#3b3a1c)}.rates input[aria-invalid=true]{outline:3px solid var(--bad)}.total td{font-size:19px;font-weight:700}.login{max-width:380px;margin:40px auto}
+.rates{margin:10px 0 18px}.rates input{width:84px;text-align:end;padding:4px 8px;background:light-dark(#fff9d6,#3b3a1c)}.rates input[aria-invalid=true]{outline:3px solid var(--bad)}.total td{font-size:19px;font-weight:700}.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.names .p{background:var(--act);color:var(--onact)}.names .a{background:var(--bad);color:var(--bg)}tr[aria-current=true]{background:var(--field)}.login{max-width:380px;margin:40px auto}
 @media(max-width:600px){table{font-size:15px}th,td{padding:8px 4px}}
 @media print{:root{color-scheme:light}header,.bar,.noprint,.demo,#msg{display:none!important}main{padding:0}}
 </style>
@@ -68,9 +68,9 @@ dialog::backdrop{background:#001a16b3}dialog h2{margin-top:0}form{display:grid;g
 {
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const CAT = { helper: 'हेल्पर', mason: 'मेसन', fitter: 'फिटर', carpenter: 'कारपेंटर', supervisor: 'सुपरवाइज़र' };
-const CATS = Object.keys(CAT), TYPE = { S: 'स्किल्ड', U: 'अनस्किल्ड' };
+const CATS = Object.keys(CAT), TYPE = { S: 'स्किल्ड', U: 'अनस्किल्ड' }, GIVER = { O: 'कॉन्ट्रैक्टर', S: 'सुपरवाइज़र' };
 const MARK = [['0', 'A'], ['0.5', '½'], ['1', 'P']];
-let S = null, tab = 'day', site = '', date = '', month = '', rows = [], dirty = {}, over = [], billSites = null, busy = 0;
+let S = null, tab = 'day', site = '', date = '', month = '', rows = [], dirty = {}, over = [], giver = '', billSites = null, busy = 0;
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -105,8 +105,9 @@ function range() { const p = month.split('-').map(Number), last = new Date(p[0],
 /* लॉगिन */
 function login() {
   S = null; $('#nav').innerHTML = ''; $('#out').hidden = true;
-  main.innerHTML = '<form class="login" id="lf"><h2>लॉगिन</h2><label>नाम<input id="ln" autocomplete="username" required></label><label>6 अंकों का PIN<input id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required></label><button class="go">खोलें</button></form>';
-  $('#lf').onsubmit = e => { e.preventDefault(); run(e.submitter || $('#lf button'), async () => { token = (await call('login', { name: $('#ln').value, pin: $('#lp').value })).token; store.set('token', token); await start(); }); };
+  if (login.first === undefined && window.NATIVE) call('status').then(x => { login.first = !x.ready; if (login.first && !S) login(); }, () => { });
+  main.innerHTML = '<form class="login" id="lf"><h2>' + (login.first ? 'मालिक का खाता बनाएँ' : 'लॉगिन') + '</h2>' + (login.first ? '<p>यह लिंक पहली बार खुला है। अपना नाम और नया PIN चुनें।</p>' : '') + '<label>नाम<input id="ln" autocomplete="username" required></label><label>6 अंकों का PIN<input id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required></label><button class="go">खोलें</button></form>';
+  $('#lf').onsubmit = e => { e.preventDefault(); run(e.submitter || $('#lf button'), async () => { token = (await call(login.first ? 'claim' : 'login', { name: $('#ln').value, pin: $('#lp').value })).token; login.first = false; store.set('token', token); await start(); }); };
 }
 async function start() {
   /* पिछली बार की सूची से तुरंत खुलता है, नई सूची पीछे से आती है */
@@ -114,15 +115,15 @@ async function start() {
   const fresh = call('boot').then(b => { if (!window.LOCAL && !window.DEMO) store.set('boot', JSON.stringify(Object.assign({ token: token.slice(-12) }, b))); return b; });
   if (old && old.token === token.slice(-12)) { S = old; S.today = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 10); fresh.then(b => { if (!S) return; const k = x => JSON.stringify([x.me, x.sites, x.workers]), changed = k(b) !== k(S); S = b; if (changed && !dlg.open && !Object.keys(dirty).length) show(); }, () => { }); }
   else S = await fresh;
-  date = S.today; month = S.today.slice(0, 7); billSites = null; tab = 'day';
+  date = S.today; month = S.today.slice(0, 7); billSites = null; giver = ''; tab = 'day';
   site = live().some(s => s.id === site) ? site : (live()[0] || {}).id || '';
   $('#out').hidden = !!window.LOCAL; show();
 }
 $('#out').onclick = () => { token = null; store.set('token', null); store.set('boot', null); login(); };
 function show() {
-  const t = owner() ? [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['bill', 'बिल'], ['set', 'सेटिंग']] : [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['set', 'लेबर']];
+  const t = owner() ? [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['bill', 'बिल'], ['all', 'कुल'], ['set', 'सेटिंग']] : [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['set', 'लेबर']];
   $('#nav').innerHTML = t.map(x => '<button data-t="' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('');
-  ({ day: dayView, month: monthView, bill: billView, set: setView })[tab]();
+  ({ day: dayView, month: monthView, bill: billView, all: allView, set: setView })[tab]();
 }
 $('#nav').onclick = e => { const t = e.target.dataset.t; if (t) { tab = t; show(); } };
 async function load(el, f) {
@@ -136,8 +137,9 @@ async function load(el, f) {
 const draftKey = () => 'draft.' + S.me.id + '.' + date + '.' + site;
 async function dayView() {
   if (!live().length) { main.innerHTML = '<h2>अभी कोई साइट नहीं है</h2><p>' + (owner() ? 'सेटिंग में जाकर पहली साइट और फिर लेबर जोड़ें।' : 'मालिक से कहें कि आपको साइट दें।') + '</p>'; return; }
+  if (!giver) giver = owner() ? 'O' : 'S';
   if (!live().some(s => s.id === site)) site = live()[0].id;
-  const d = await load(main, () => call('day', { date: date, site: site }));
+  const d = await load(main, () => call('day', { date: date, site: site, giver: giver }));
   if (!d) return;
   rows = d.rows; over = d.overview;
   try { dirty = JSON.parse(store.get(draftKey()) || '{}'); } catch (e) { dirty = {}; }
@@ -147,11 +149,11 @@ async function dayView() {
 const val = (r, k) => dirty[r.id] && dirty[r.id][k] !== undefined ? dirty[r.id][k] : r[k];
 function drawDay() {
   main.innerHTML = '<label style="max-width:220px">तारीख<input type="date" id="dt" value="' + date + '" max="' + S.today + '"></label><div class="sites" id="sl">' + over.map(o =>
-    '<button data-s="' + o.site + '" aria-pressed="' + (o.site === site) + '">' + esc(siteName(o.site)) + '<small>' + (o.marked ? o.present + ' हाज़िर, ' + (o.marked - o.present) + ' ग़ैरहाज़िर' : 'रिपोर्ट नहीं आई') + (o.dist !== '' ? '<br>साइट से ' + (o.dist < 1000 ? o.dist + ' मीटर' : (o.dist / 1000).toFixed(1) + ' किमी') + ' दूर भरी' : '') + '</small></button>').join('') + '</div>' +
-    (rows.length ? '<h2>' + esc(siteName(site)) + '</h2><div class="row"><button id="pw">WhatsApp से भरें</button><button id="allp">बाकी सब P</button><button id="allo">सबका OT</button></div><p class="soft">A ग़ैरहाज़िर, ½ आधा दिन, P पूरा दिन। फिर ओवरटाइम के घंटे (3, 4, 5…) और आज का एडवांस।</p><ul class="list" id="wl">' + CATS.map(c => rows.filter(r => r.cat === c)).flat().map(r =>
-      '<li data-w="' + r.id + '"><div class="who"><b>' + esc(r.name) + '</b><span>' + CAT[r.cat] + '</span></div><div class="who"><span>कल: ' + (r.yp === '' ? 'नहीं भरा' : (MARK.find(m => m[0] === r.yp) || ['', r.yp])[1] + (r.yot ? ' + ' + r.yot + ' घंटे OT' : '')) + (r.yadv ? ', ' + rs(r.yadv) + ' लिया' : '') + '</span><span>बाकी ' + bal(r.bal) + '</span></div><div class="mark">' +
+    '<button data-s="' + o.site + '" aria-pressed="' + (o.site === site) + '">' + esc(siteName(o.site)) + '<small>' + (o.marked ? o.present + ' हाज़िर, ' + (o.marked - o.present) + ' ग़ैरहाज़िर' : 'रिपोर्ट नहीं आई') + (o.dist !== '' ? '<br>साइट से ' + (o.dist < 1000 ? o.dist + ' मीटर' : (o.dist / 1000).toFixed(1) + ' किमी') + ' दूर भरी' : '') + '</small></button>').join('') + '</div>' + (over.length > 1 ? '<p><b>सब साइट: ' + total(over, o => o.present) + ' हाज़िर, ' + total(over, o => o.marked - o.present) + ' ग़ैरहाज़िर</b></p>' : '') +
+    (rows.length ? '<h2>' + esc(siteName(site)) + '</h2><div class="row"><button id="pw">WhatsApp से भरें</button><button class="go" id="allp">सबकी एक साथ भरें</button></div><label style="max-width:260px;margin-top:10px">एडवांस कौन दे रहा है<select id="gv">' + opts([['O', GIVER.O], ['S', GIVER.S]], giver) + '</select></label><p class="soft">A ग़ैरहाज़िर, ½ आधा दिन, P पूरा दिन। फिर ओवरटाइम के घंटे (3, 4, 5…) और आज का एडवांस।</p><ul class="list" id="wl">' + CATS.map(c => rows.filter(r => r.cat === c)).flat().map(r =>
+      '<li data-w="' + r.id + '"><div class="who"><b>' + esc(r.name) + '</b><span>' + CAT[r.cat] + '</span></div><div class="who"><span>कल: ' + (r.yp === '' ? 'नहीं भरा' : (MARK.find(m => m[0] === r.yp) || ['', r.yp])[1] + (r.yot ? ' + ' + r.yot + ' घंटे OT' : '')) + (r.yadv ? ', ' + rs(r.yadv) + ' लिया' : '') + '</span><span>बाकी ' + bal(r.bal) + '</span></div><div class="soft">इस महीने ' + r.mdays + ' हाज़िरी' + (r.mot ? ' + ' + r.mot + ' घंटे OT' : '') + ' = ' + rs(r.mpay) + ' (रोज़ ' + rs(r.wage) + ')' + (r.adv2 ? '<br>आज ' + GIVER[giver === 'O' ? 'S' : 'O'] + ' ने ' + rs(r.adv2) + ' दिया' : '') + '</div><div class="mark">' +
       MARK.map(m => '<button data-p="' + m[0] + '"' + (m[0] === '0' ? ' class="a"' : '') + ' aria-pressed="' + (val(r, 'p') === m[0]) + '">' + m[1] + '</button>').join('') +
-      '<input data-k="ot" inputmode="decimal" placeholder="OT घंटे" aria-label="' + esc(r.name) + ' का ओवरटाइम" value="' + esc(val(r, 'ot') || '') + '"><input data-k="adv" inputmode="decimal" placeholder="₹ एडवांस" aria-label="' + esc(r.name) + ' का एडवांस" value="' + esc(val(r, 'adv') || '') + '"></div></li>').join('') + '</ul>'
+      '<input data-k="ot" inputmode="decimal" placeholder="OT घंटे" aria-label="' + esc(r.name) + ' का ओवरटाइम" value="' + esc(val(r, 'ot') || '') + '"><input data-k="adv" inputmode="decimal" placeholder="₹ एडवांस" aria-label="' + esc(r.name) + ' का एडवांस" value="' + esc(val(r, 'adv') || '') + '"></div></li>').join('') + '</ul><div class="sum" id="tot"></div>'
       : '<p>इस साइट पर अभी कोई लेबर नहीं है। ' + (owner() ? 'सेटिंग' : 'लेबर') + ' में जाकर जोड़ें।</p>') +
     '<div class="bar"><button class="go" id="save"></button><a class="btn" id="wa" target="_blank" rel="noopener">WhatsApp पर भेजें</a></div>';
   $('#dt').onchange = e => { if (e.target.value) { date = e.target.value; dayView(); } };
@@ -160,11 +162,8 @@ function drawDay() {
   $('#wa').onclick = e => { if (Object.keys(dirty).length) { e.preventDefault(); say('पहले हाज़िरी सेव करें'); } };
   if (rows.length) {
     $('#pw').onclick = pasteReport;
-    $('#allo').onclick = () => {
-      open('<h2>सबका ओवरटाइम</h2><form id="of"><label>कितने घंटे (0 लिखें तो हट जाएगा)<input id="oh" inputmode="decimal" value="3" required></label><p class="soft">जो हाज़िर हैं, सिर्फ़ उन पर लगेगा। किसी का अलग हो तो बाद में बदल दें।</p><div class="row"><button class="go">सब पर लगाएँ</button><button type="button" data-x>रहने दें</button></div></form>');
-      $('#of').onsubmit = e => { e.preventDefault(); const h = Number($('#oh').value); if (!(h >= 0 && h <= 16)) return say('0 से 16 के बीच घंटे लिखें'); const l = rows.filter(r => Number(val(r, 'p')) > 0); if (!l.length) return say('पहले हाज़िरी लगाएँ'); l.forEach(r => setRow(r, 'ot', h ? String(h) : '')); dlg.close(); drawDay(); };
-    };
-    $('#allp').onclick = () => { rows.forEach(r => { if (val(r, 'p') === '') setRow(r, 'p', '1'); }); drawDay(); };
+    $('#gv').onchange = e => { if (Object.keys(dirty).some(id => dirty[id].adv !== undefined)) { e.target.value = giver; return say('पहले भरा हुआ एडवांस सेव करें'); } giver = e.target.value; dayView(); };
+    $('#allp').onclick = everyone;
     $('#wl').onclick = e => {
       const p = e.target.dataset.p; if (p === undefined) return;
       const li = e.target.closest('li'), r = rows.find(x => x.id === li.dataset.w);
@@ -189,11 +188,22 @@ function setRow(r, k, v) {
   store.set(draftKey(), Object.keys(dirty).length ? JSON.stringify(dirty) : null);
 }
 function bar() {
+  if ($('#tot')) { const g = (r, k) => Number(val(r, k)) || 0, h = rows.filter(r => g(r, 'p') > 0); $('#tot').innerHTML = '<div>आज हाज़िर<b>' + h.length + '</b></div><div>OT घंटे<b>' + total(rows, r => g(r, 'ot')) + '</b></div><div>आज की कमाई<b>' + rs(total(rows, r => (g(r, 'p') + g(r, 'ot') / r.hrs) * r.wage)) + '</b></div><div>आज का एडवांस<b>' + rs(total(rows, r => g(r, 'adv') + r.adv2)) + '</b></div>'; }
   const n = Object.keys(dirty).length, marked = rows.some(r => r.p !== '');
   $('#save').textContent = n ? 'सेव करें (' + n + ')' : 'सेव है';
   $('#save').disabled = !n;
   $('#wa').hidden = !marked;
   $('#wa').href = 'https://wa.me/?text=' + encodeURIComponent(report());
+}
+/* सबको एक जैसा P + OT, और सिर्फ़ अलग वालों के नाम छाँटना */
+function everyone() {
+  const st = {}; rows.forEach(r => { st[r.id] = val(r, 'p') === '0' ? '0' : val(r, 'p') === '0.5' ? '0.5' : '1'; });
+  const L = { 1: 'P', '0': 'A', '0.5': '½' };
+  open('<h2>सबकी एक साथ</h2><form id="ef"><label>सबका ओवरटाइम, घंटे (नहीं है तो 0)<input id="eo" inputmode="decimal" value="3" required></label><p>सब P हैं। जो नहीं आया उसका नाम दबाएँ: एक बार A, दूसरी बार आधा दिन।</p><div class="names">' + rows.map(r => '<button type="button" data-n="' + r.id + '"></button>').join('') + '</div><p id="ec"></p><div class="row"><button class="go">भरें</button><button type="button" data-x>रहने दें</button></div></form>');
+  const paintAll = () => { dlg.querySelectorAll('[data-n]').forEach(b => { const x = st[b.dataset.n]; b.textContent = rows.find(r => r.id === b.dataset.n).name + '  ' + L[x]; b.className = x === '0' ? 'a' : x === '1' ? 'p' : ''; }); const n = v => rows.filter(r => st[r.id] === v).length; $('#ec').textContent = n('1') + ' हाज़िर, ' + n('0') + ' ग़ैरहाज़िर' + (n('0.5') ? ', ' + n('0.5') + ' आधा दिन' : ''); };
+  dlg.querySelector('.names').onclick = e => { const n = e.target.dataset.n; if (n) { st[n] = { 1: '0', '0': '0.5', '0.5': '1' }[st[n]]; paintAll(); } };
+  $('#ef').onsubmit = e => { e.preventDefault(); const h = Number($('#eo').value); if (!(h >= 0 && h <= 16)) return say('0 से 16 के बीच घंटे लिखें'); rows.forEach(r => { setRow(r, 'p', st[r.id]); setRow(r, 'ot', st[r.id] === '1' && h ? String(h) : ''); }); dlg.close(); drawDay(); say('भर दिया। किसी का OT अलग हो तो बदलें, फिर सेव करें।'); };
+  paintAll();
 }
 /* ग्रुप का मैसेज पढ़कर हाज़िरी भरना। सेव तभी होता है जब इंसान जाँचकर सेव दबाए। */
 const norm = t => String(t).normalize('NFKC').toLowerCase().replace(/[\u093c\u200b-\u200f*_~]/g, '').replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966).replace(/ँ/g, 'ं').replace(/1⁄2/g, '0.5');
@@ -264,7 +274,7 @@ function report() {
   out.push('कुल हाज़िर: ' + h.length, 'कुल हाज़िरी: ' + total(h, r => Number(r.p)));
   if (a.length) out.push('ग़ैरहाज़िर: ' + a.map(r => r.name).join(', '));
   const ot = rows.filter(r => r.ot > 0); if (ot.length) out.push('ओवरटाइम: ' + total(ot, r => r.ot) + ' घंटे (' + ot.map(r => r.name + ' ' + r.ot).join(', ') + ')');
-  const adv = total(rows, r => r.adv); if (adv) out.push('आज का एडवांस: ' + rs(adv));
+  [[giver, 'adv'], [giver === 'O' ? 'S' : 'O', 'adv2']].forEach(x => { const l = rows.filter(r => r[x[1]]); if (l.length) out.push(GIVER[x[0]] + ' ने एडवांस दिया: ' + rs(total(l, r => r[x[1]])) + ' (' + l.map(r => r.name + ' ' + r[x[1]]).join(', ') + ')'); });
   if (o.lat) out.push('लोकेशन: ' + 'https://maps.google.com/?q=' + o.lat + ',' + o.lng);
   return out.join('\n');
 }
@@ -283,7 +293,7 @@ async function saveDay() {
   main.inert = true;
   try {
     const loc = date === S.today ? await where() : null;
-    const d = await call('saveDay', { date: at[0], site: at[1], rows: sent, loc: loc });
+    const d = await call('saveDay', { date: at[0], site: at[1], rows: sent, loc: loc, giver: giver });
     store.set(key, null);
     if (tab !== 'day' || date !== at[0] || site !== at[1]) return;
     rows = d.rows; over = d.overview; dirty = {}; drawDay();
@@ -302,10 +312,10 @@ async function monthView() {
   const l = led.rows, st = led.sites.filter(s => s.days || s.ot || s.paid || s.due || s.short);
   if (!l.length) { box.innerHTML = '<p>यहाँ अभी कोई लेबर नहीं है।</p>'; return; }
   const due = total(l.filter(r => r.bal > 0), r => r.bal), short = -total(l.filter(r => r.bal < 0), r => r.bal);
-  box.innerHTML = '<div class="sum"><div>कुल हाज़िरी<b>' + total(l, r => r.days) + '</b></div><div>ओवरटाइम<b>' + total(l, r => r.ot) + ' घंटे</b></div><div>महीने की कमाई<b>' + rs(total(l, r => r.earned)) + '</b></div><div>महीने में दिया<b>' + rs(total(l, r => r.paid)) + '</b></div><div>देना बाकी<b>' + rs(due) + '</b></div><div>टूट<b class="' + (short ? 'short' : '') + '">' + rs(short) + '</b></div></div>' +
+  box.innerHTML = '<div class="sum"><div>कुल हाज़िरी<b>' + total(l, r => r.days) + '</b></div><div>ओवरटाइम<b>' + total(l, r => r.ot) + ' घंटे</b></div><div>महीने की कमाई<b>' + rs(total(l, r => r.earned)) + '</b></div><div>कॉन्ट्रैक्टर ने दिया<b>' + rs(total(l, r => r.paidO)) + '</b></div><div>सुपरवाइज़र ने दिया<b>' + rs(total(l, r => r.paidS)) + '</b></div><div>देना बाकी<b>' + rs(due) + '</b></div><div>टूट<b class="' + (short ? 'short' : '') + '">' + rs(short) + '</b></div></div>' +
     (owner() ? (() => { const x = (mSite ? st.filter(s => s.id === mSite) : st).filter(s => s.bill || s.earned), k = f => total(x, s => s[f]), v = n => n < 0 ? '<span class="short">घाटा ' + rs(-n) + '</span>' : rs(n); return x.length ? '<h3>मेरी बचत</h3><p class="soft">कंपनी के रेट और लेबर के रेट का फ़र्क। GST और दूसरे खर्च इसमें नहीं हैं।</p><div class="scroll"><table id="pt"><thead><tr><th>साइट<th>कंपनी का बिल<th>लेबर का खर्च<th>बचत</thead><tbody>' + x.map(s => '<tr><td>' + esc(siteName(s.id)) + '<td>' + rs(s.bill) + '<td>' + rs(s.earned) + '<td>' + v(s.save)).join('') + '</tbody><tfoot><tr><td>कुल<td>' + rs(k('bill')) + '<td>' + rs(k('earned')) + '<td>' + v(k('save')) + '</tfoot></table></div>' : ''; })() : '') +
     (!mSite && st.length > 1 ? '<h3>साइट के हिसाब से</h3><div class="scroll"><table id="st"><thead><tr><th>साइट<th>हाज़िरी<th>OT घंटे<th>कमाई<th>दिया<th>बाकी<th>टूट</thead><tbody>' + st.map(s => '<tr data-id="' + s.id + '"><td><button class="link">' + esc(siteName(s.id)) + '</button><td>' + s.days + '<td>' + s.ot + '<td>' + rs(s.earned) + '<td>' + rs(s.paid) + '<td>' + rs(s.due) + '<td>' + (s.short ? '<span class="short">' + rs(s.short) + '</span>' : rs(0))).join('') + '</tbody><tfoot><tr><td>सब साइट का कुल' + ['days', 'ot', 'earned', 'paid', 'due', 'short'].map((k, i) => '<td>' + (i < 2 ? total(st, s => s[k]) : rs(total(st, s => s[k])))).join('') + '</tfoot></table></div><h3>लेबर के हिसाब से</h3>' : '') +
-    '<p class="soft noprint">रोज़ का कार्ड देखने या पेमेंट डालने के लिए नाम दबाएँ।</p><div class="scroll"><table id="lt"><thead><tr><th>नाम<th>हाज़िरी<th>OT<th>ग़ैरहाज़िर<th>बाकी<th>कमाई<th>लिया<th>पिछला</thead><tbody>' + l.map(r => '<tr data-id="' + r.id + '"><td><button class="link">' + esc(r.name) + '</button><br><span class="soft">' + CAT[r.cat] + '</span><td>' + r.days + '<td>' + r.ot + '<td>' + r.absent + '<td>' + bal(r.bal) + '<td>' + rs(r.earned) + '<td>' + rs(r.paid) + '<td>' + bal(r.prev)).join('') + '</tbody></table></div><p class="row"><button id="lx">हिसाब की Excel</button><button id="rx">रोज़ की हाज़िरी की Excel</button></p>';
+    '<p class="soft noprint">रोज़ का कार्ड देखने या पेमेंट डालने के लिए नाम दबाएँ।</p><div class="scroll"><table id="lt"><thead><tr><th>नाम<th>हाज़िरी<th>OT<th>ग़ैरहाज़िर<th>बाकी<th>कमाई<th>लिया<th>कॉन्ट्रैक्टर से<th>सुपरवाइज़र से<th>पिछला</thead><tbody>' + l.map(r => '<tr data-id="' + r.id + '"><td><button class="link">' + esc(r.name) + '</button><br><span class="soft">' + CAT[r.cat] + '</span><td>' + r.days + '<td>' + r.ot + '<td>' + r.absent + '<td>' + bal(r.bal) + '<td>' + rs(r.earned) + '<td>' + rs(r.paid) + '<td>' + rs(r.paidO) + '<td>' + rs(r.paidS) + '<td>' + bal(r.prev)).join('') + '</tbody></table></div><p class="row"><button id="lx">हिसाब की Excel</button><button id="rx">रोज़ की हाज़िरी की Excel</button></p>';
   $('#rx').onclick = e => run(e.target, async () => {
     const g = await call('register', range()), list = g.sites.filter(s => !mSite || s.id === mSite);
     if (!list.length) throw new Error('इस महीने की हाज़िरी नहीं है');
@@ -314,7 +324,7 @@ async function monthView() {
   if ($('#st')) $('#st').tBodies[0].onclick = e => { const t = e.target.closest('tr'); if (t) { mSite = t.dataset.id; monthView(); } };
   $('#lt').tBodies[0].onclick = e => { const t = e.target.closest('tr'); if (t) card(t.dataset.id); };
   $('#lx').onclick = e => run(e.target, () => {
-    const page = (name, list) => ({ name: name, rows: [['नाम', 'काम', 'हाज़िरी', 'OT घंटे', 'ग़ैरहाज़िर', 'पिछला बाकी', 'कमाई', 'लिया', 'बाकी (माइनस = टूट)']].concat(list.map(r => [r.name, CAT[r.cat], r.days, r.ot, r.absent, r.prev, r.earned, r.paid, r.bal]), [['कुल', ''].concat(['days', 'ot', 'absent', 'prev', 'earned', 'paid', 'bal'].map(k => total(list, r => r[k])))]) });
+    const page = (name, list) => ({ name: name, rows: [['नाम', 'काम', 'हाज़िरी', 'OT घंटे', 'ग़ैरहाज़िर', 'पिछला बाकी', 'कमाई', 'लिया', 'कॉन्ट्रैक्टर ने दिया', 'सुपरवाइज़र ने दिया', 'बाकी (माइनस = टूट)']].concat(list.map(r => [r.name, CAT[r.cat], r.days, r.ot, r.absent, r.prev, r.earned, r.paid, r.paidO, r.paidS, r.bal]), [['कुल', ''].concat(['days', 'ot', 'absent', 'prev', 'earned', 'paid', 'paidO', 'paidS', 'bal'].map(k => total(list, r => r[k])))]) });
     if (mSite) return xlsx('hisab-' + month + '.xlsx', [page(siteName(mSite), l)]);
     const all = { name: 'सब साइट', rows: [['साइट', 'हाज़िरी', 'OT घंटे', 'कमाई', 'दिया', 'बाकी', 'टूट']].concat(st.map(s => [siteName(s.id), s.days, s.ot, s.earned, s.paid, s.due, s.short]), [['कुल'].concat(['days', 'ot', 'earned', 'paid', 'due', 'short'].map(k => total(st, s => s[k])))]) };
     return xlsx('hisab-' + month + '.xlsx', [all].concat(st.map(s => [s, l.filter(r => r.site === s.id)]).filter(x => x[1].length).map((x, i) => page((i + 1) + ' ' + siteName(x[0].id), x[1]))));
@@ -328,14 +338,14 @@ async function card(id) {
   let b = c.prev;
   const body = Object.keys(days).sort().map(d => {
     const x = days[d]; b += total(x.p, a => a.pay) - total(x.adv, a => a.amount);
-    return '<tr><td>' + dmy(d).slice(0, 5) + '<td>' + x.p.map(a => (a.p === '0' ? 'A' : a.p) + (a.ot ? ', OT ' + a.ot : '')).join(' + ') + '<td>' + x.adv.map(a => '<button class="link" data-del="' + esc(a.id) + '" title="हटाएँ">' + rs(a.amount) + '</button>').join('<br>') + '<td>' + bal(Math.round(b * 100) / 100);
+    return '<tr><td>' + dmy(d).slice(0, 5) + '<td>' + x.p.map(a => (a.p === '0' ? 'A' : a.p) + (a.ot ? ', OT ' + a.ot : '')).join(' + ') + '<td>' + x.adv.map(a => '<button class="link" data-del="' + esc(a.id) + '" title="हटाएँ">' + rs(a.amount) + '</button><br><span class="soft">' + GIVER[a.giver] + '</span>').join('<br>') + '<td>' + bal(Math.round(b * 100) / 100);
   }).join('');
   const r = range(), def = S.today >= r.from && S.today <= r.to ? S.today : r.to;
-  open('<h2>' + esc(w.name) + '</h2><p class="soft">' + CAT[w.cat] + ', ' + esc(siteName(w.site)) + ', ' + rs(w.wage) + ' रोज़</p><div class="sum"><div>पिछला<b>' + bal(c.prev) + '</b></div><div>हाज़िरी<b>' + total(c.att, a => Number(a.p)) + '</b></div><div>ओवरटाइम<b>' + total(c.att, a => a.ot) + ' घंटे</b></div><div>अब बाकी<b>' + bal(Math.round(b * 100) / 100) + '</b></div></div>' +
-    '<form id="pf"><div class="row"><label>तारीख<input type="date" id="pd" value="' + def + '" max="' + S.today + '" required></label><label>रकम ₹<input id="pa" inputmode="decimal" required></label></div><label>नोट<input id="pn" placeholder="जैसे: नकद, PhonePe"></label><button class="go">पेमेंट जोड़ें</button></form>' +
+  open('<h2>' + esc(w.name) + '</h2><p class="soft">' + CAT[w.cat] + ', ' + esc(siteName(w.site)) + ', ' + rs(w.wage) + ' रोज़</p><div class="sum"><div>पिछला<b>' + bal(c.prev) + '</b></div><div>हाज़िरी<b>' + total(c.att, a => Number(a.p)) + '</b></div><div>ओवरटाइम<b>' + total(c.att, a => a.ot) + ' घंटे</b></div><div>कॉन्ट्रैक्टर ने दिया<b>' + rs(total(c.pay.filter(p => p.giver === 'O'), p => p.amount)) + '</b></div><div>सुपरवाइज़र ने दिया<b>' + rs(total(c.pay.filter(p => p.giver === 'S'), p => p.amount)) + '</b></div><div>अब बाकी<b>' + bal(Math.round(b * 100) / 100) + '</b></div></div>' +
+    '<form id="pf"><div class="row"><label>तारीख<input type="date" id="pd" value="' + def + '" max="' + S.today + '" required></label><label>रकम ₹<input id="pa" inputmode="decimal" required></label></div><label>किसने दिया<select id="pg">' + opts([['O', GIVER.O], ['S', GIVER.S]], owner() ? 'O' : 'S') + '</select></label><label>नोट<input id="pn" placeholder="जैसे: नकद, PhonePe"></label><button class="go">पेमेंट जोड़ें</button></form>' +
     '<table><thead><tr><th>तारीख<th>हाज़िरी<th>लिया<th>बाकी</thead><tbody>' + body + '</tbody></table><p class="soft">गलत पेमेंट हटाने के लिए उसकी रकम दबाएँ।</p><button data-x>बंद करें</button>');
   const pid = newId();
-  $('#pf').onsubmit = e => { e.preventDefault(); run($('#pf button'), async () => { await call('addPayment', { id: pid, worker: id, date: $('#pd').value, amount: $('#pa').value, note: $('#pn').value }); say('पेमेंट जुड़ गया'); monthView(); await card(id); }); };
+  $('#pf').onsubmit = e => { e.preventDefault(); run($('#pf button'), async () => { await call('addPayment', { id: pid, worker: id, date: $('#pd').value, amount: $('#pa').value, note: $('#pn').value, giver: $('#pg').value }); say('पेमेंट जुड़ गया'); monthView(); await card(id); }); };
   dlg.querySelector('tbody').onclick = e => {
     const x = e.target.dataset.del; if (!x) return;
     const p = c.pay.find(q => q.id === x);
@@ -353,7 +363,8 @@ function ask(q, yes) {
 let bFrom = '', bTo = '';
 function billView() {
   if (!billSites) { billSites = live().map(s => s.id); const r = range(); bFrom = r.from; bTo = r.to; }
-  main.innerHTML = '<div class="noprint"><div class="row"><label>तारीख से<input type="date" id="bf" value="' + bFrom + '"></label><label>तारीख तक<input type="date" id="bt" value="' + bTo + '"></label></div><p class="soft">एक साइट चुनें तो उसका अलग बिल बनेगा। कई चुनें तो सबका एक बिल।</p><div id="bs">' + S.sites.map(s => '<label class="tick"><input type="checkbox" value="' + s.id + '"' + (billSites.indexOf(s.id) >= 0 ? ' checked' : '') + '>' + esc(s.name) + '</label>').join('') + '</div><button class="go" id="mk">बिल बनाएँ</button></div><div id="bill"></div><div id="old" class="noprint"></div>';
+  main.innerHTML = '<div class="noprint"><div class="row"><label>तारीख से<input type="date" id="bf" value="' + bFrom + '"></label><label>तारीख तक<input type="date" id="bt" value="' + bTo + '"></label></div><p class="soft">एक साइट चुनें तो उसका अलग बिल बनेगा। कई चुनें तो सबका एक बिल।</p><div id="bs">' + S.sites.map(s => '<label class="tick"><input type="checkbox" value="' + s.id + '"' + (billSites.indexOf(s.id) >= 0 ? ' checked' : '') + '>' + esc(s.name) + '</label>').join('') + '</div><button class="go" id="mk">बिल बनाएँ</button> <button id="cn">WhatsApp से कंपनी की गिनती</button></div><div id="bill"></div><div id="old" class="noprint"></div>';
+  $('#cn').onclick = countsView;
   $('#mk').onclick = e => run(e.target, async () => {
     billSites = Array.from(document.querySelectorAll('#bs :checked'), x => x.value); bFrom = $('#bf').value; bTo = $('#bt').value;
     if (!billSites.length) throw new Error('कम से कम एक साइट चुनें');
@@ -372,7 +383,7 @@ function drawBill(b) {
   const list = b.sites.filter(s => s.lines.length), many = list.length > 1, none = b.sites.filter(s => !s.lines.length);
   const unit = k => k.length > 1 ? ' घंटे' : '';
   $('#bill').innerHTML = '<h2>' + esc(b.company || 'लेबर बिल') + '</h2><p>' + [b.address, b.gstin && 'GSTIN ' + b.gstin].filter(Boolean).map(esc).join('<br>') + '</p><p>' + (b.no ? 'बिल नंबर ' + esc(b.no) + ', ' + dmy(b.date) + '<br>' : '') + dmy(b.from) + ' से ' + dmy(b.to) + ' तक</p>' +
-    list.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3><table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + ' <span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot).join('') + '</tbody></table>' +
+    list.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3><table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + ' <span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot).join('') + '</tbody></table>' + (s.counts && s.counts.length ? '<details class="noprint"><summary>' + s.counts.length + ' दिन कंपनी वाली गिनती से</summary><ul class="list">' + s.counts.map(x => '<li class="who"><span>' + dmy(x.date) + ': ' + MPC.filter(k => x.n[k]).map(k => CAT[k] + ' ' + x.n[k]).join(', ') + ', OT ' + x.ot + '</span><button data-cd="' + x.id + '">हटाएँ</button></li>').join('') + '</ul></details>' : '') +
       '<div class="scroll"><table class="rates" data-s="' + s.id + '"><thead><tr><th>हिसाब<th>कुल<th>रेट ₹<th>रकम</thead><tbody>' + s.sums.map(x => '<tr><td>' + x.name + '<td>' + x.qty + unit(x.key) + '<td>' + (b.no ? rs(x.rate) : '<input inputmode="decimal" data-k="' + x.key + '" aria-label="' + x.name + ' का रेट" value="' + (x.rate || '') + '">') + '<td data-a="' + x.key + '">').join('') + '</tbody><tfoot><tr class="total"><td>साइट का कुल<td><td><td data-a="T"></tfoot></table></div>').join('') +
     (none.length ? '<p class="soft">इन तारीखों में हाज़िरी नहीं है: ' + none.map(s => esc(s.name)).join(', ') + '</p>' : '') +
     (many || b.gstRate ? '<h3>' + (many ? 'सब साइट का कुल' : 'कुल बिल') + '</h3><table id="grand"><tbody>' + (many ? ['S', 'U', 'SO', 'UO'].map((k, i) => '<tr><td>' + list[0].sums[i].name + '<td>' + total(list, s => s.sums[i].qty) + unit(k) + '<td data-g="' + i + '">').join('') : '') + (b.gstRate ? '<tr><td>GST<td>' + b.gstRate + '%<td data-g="gst">' : '') + '<tr class="total"><td>कुल बिल<td><td data-g="T"></tbody></table>' : '') +
@@ -396,14 +407,88 @@ function drawBill(b) {
     };
     t.onchange = () => {
       const q = { S: at('S').rate, U: at('U').rate, SO: s.own.SO ? at('SO').rate : '', UO: s.own.UO ? at('UO').rate : '' };
-      rateJob = rateJob.catch(() => { }).then(() => call('saveRates', { id: s.id, rates: q })).then(() => { const x = S.sites.find(y => y.id === s.id); x.skilled = String(q.S); x.unskilled = String(q.U); x.skilledOt = String(q.SO); x.unskilledOt = String(q.UO); });
+      rateJob = rateJob.catch(() => { }).then(() => call('saveRates', { id: s.id, rates: q, month: b.to.slice(0, 7) })).then(async () => { S = await call('boot'); });
       rateJob.catch(x => say('रेट सेव नहीं हुआ: ' + x.message));
     };
   });
+  $('#bill').querySelectorAll('[data-cd]').forEach(x => { x.onclick = () => ask('इस दिन की गिनती हटाएँ? फिर बिल नाम वाली हाज़िरी से बनेगा।', async () => { await call('deleteCount', { id: x.dataset.cd }); dlg.close(); drawBill(await call('bill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id) })); }); });
   if ($('#pr')) $('#pr').onclick = () => window.NATIVE ? Native.print() : window.print();
   $('#bx').onclick = e => run(e.target, () => billBook(b));
   if ($('#sf')) $('#sf').onsubmit = e => { e.preventDefault(); run($('#sf button'), async () => { await rateJob; await call('saveBill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id), total: b.total, no: $('#bn').value }); say('बिल सेव हो गया'); const l = await oldBills(), x = l && l.find(q => q.no === $('#bn').value.trim()); if (x) drawBill(x.data); }); };
   $('#bill').scrollIntoView();
+}
+/* कंपनी की गिनती: "तारीख, साइट, Mason 1, Carpenter 5 ... OT 3" वाले एक या कई मैसेज */
+const CW = { mason: 'mason|masons|मेसन|मिस्त्री|राजमिस्त्री', carpenter: 'carpenter|carpenters|carp|कारपेंटर|कारपेन्टर|बढ़ई', fitter: 'barbender|barbenders|bar bender|bar benders|fitter|fitters|steel fixer|फिटर|बारबेंडर', supervisor: 'supervisor|supervisors|sup|सुपरवाइज़र', helper: 'helper|helpers|unskilled|हेल्पर', ot: 'ot hrs|ot hours|ot|overtime|over time|ओटी|ओवरटाइम|ओवर टाइम' };
+const MON = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+function readDate(t) {
+  let m = t.match(/(?:^|[^\d])(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{4}|\d{2}))?(?!\d)/), mo;
+  if (m) mo = Number(m[2]); else { m = t.match(/(?:^|[^\d])(\d{1,2})[\s\-]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,]*(\d{4}|\d{2})?(?!\d)/); if (m) mo = MON.indexOf(m[2]) + 1; }
+  if (!m) return null;
+  let y = m[3] ? Number(m[3]) : Number(S.today.slice(0, 4)); if (y < 100) y += 2000;
+  const iso = q => q + '-' + ('0' + mo).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  if (!m[3] && iso(y) > S.today) y--;
+  const d = new Date(iso(y) + 'T00:00:00Z');
+  return isNaN(d) || d.toISOString().slice(0, 10) !== iso(y) ? null : { iso: iso(y), raw: m[0] };
+}
+function readCounts(text, sites, first) {
+  const out = [], bad = []; let b = null;
+  const open_ = d => { b = { date: d, site: '', n: {}, ot: null, any: false }; out.push(b); };
+  const names = sites.map(s => [norm(s.name), s.id]).sort((x, y) => y[0].length - x[0].length);
+  text.split('\n').forEach(raw => {
+    let t = norm(raw).trim(); if (!t) return;
+    const h = t.match(/^\[?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?),[^\]\-]*[\]\-]\s*(?:~\s*)?[^:]*:\s*/);
+    if (h) { const d = readDate(h[1]); open_(d && d.iso); t = t.slice(h[0].length); }
+    const s = names.find(x => t.indexOf(x[0]) >= 0);
+    if (s) t = t.replace(s[0], ' ');
+    const d = readDate(t);
+    if (d) { if (!b || b.any || b.own) open_(d.iso); b.date = d.iso; b.own = true; t = t.replace(d.raw, ' '); }
+    if (s) { if (b && b.site && b.site !== s[1] && b.any) { const o = b; open_(o.date); b.own = o.own; } if (!b) open_(null); b.site = s[1]; }
+    if (/(total|टोटल|कुल)/.test(t)) return;
+    t = ' ' + t.replace(/[:=\-_,;|()+]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const numFirst = /^\s\d/.test(t); let hit = false;
+    Object.keys(CW).forEach(k => {
+      const w = '(?:' + norm(CW[k]) + ')', m = t.match(numFirst && k !== 'ot' ? new RegExp('\\s(\\d+(?:\\.5)?)\\s*(?:nos|no)?\\s*' + w + '(?=\\s)') : new RegExp('\\s' + w + '\\s*(?:nos|no)?\\s*(\\d+(?:\\.5)?)(?=\\D)')) || (k === 'ot' && t.match(new RegExp('\\s(\\d+(?:\\.5)?)\\s*(?:hrs?|hours?|घंटे|घंटा)?\\s*' + w + '(?=\\s)')));
+      if (!m) return;
+      if (!b) open_(null);
+      hit = true; b.any = true;
+      if (k === 'ot') b.ot = Number(m[1]); else b.n[k] = Number(m[1]);
+    });
+    if (!hit && !d && !s && /\d/.test(t)) bad.push(raw.trim());
+  });
+  return { rows: out.filter(x => x.any).map(x => Object.assign(x, { site: x.site || first })), bad: bad };
+}
+const COUNTFORM = () => 'Date: ' + dmy(S.today) + '\nSite: ' + (live()[0] || { name: 'LS-01' }).name + '\nMason: 1\nCarpenter: 5\nBarbender: 3\nSup: 2\nHelper: 10\nOT: 3';
+function countsView() {
+  if (!live().length) return say('पहले साइट जोड़ें');
+  open('<h2>कंपनी की गिनती</h2><p>ग्रुप का मैसेज यहाँ पेस्ट करें। कई दिन के मैसेज एक साथ भी चलेंगे। उन दिनों का कंपनी बिल इसी गिनती से बनेगा, लेबर का हिसाब नहीं बदलेगा।</p><p class="soft" style="white-space:pre-line">' + esc(COUNTFORM()) + '</p><button id="cp">यह फ़ॉर्मेट कॉपी करें</button><form id="cf" style="margin-top:12px"><label>मैसेज में साइट न लिखी हो तो<select id="cs">' + opts(live().map(s => [s.id, s.name]), site) + '</select></label><label>मैसेज<textarea id="ct" rows="8" required></textarea></label><p class="err" id="ce" hidden></p><div class="row"><button class="go">पढ़ें</button><button type="button" data-x>रहने दें</button></div></form>');
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(COUNTFORM()); say('कॉपी हो गया, ग्रुप में भेज दें'); } catch (e) { $('#ct').value = COUNTFORM(); $('#ct').select(); say('नीचे से कॉपी कर लें'); } };
+  $('#cf').onsubmit = e => {
+    e.preventDefault();
+    const q = readCounts($('#ct').value, live(), $('#cs').value), err = t => { $('#ce').textContent = t; $('#ce').hidden = false; };
+    if (!q.rows.length) return err('गिनती नहीं मिली। ऊपर वाले फ़ॉर्मेट में लिखें।');
+    const day = q.rows.find(x => !x.date || x.date > S.today); if (day) return err(day.date ? dmy(day.date) + ' आगे की तारीख है।' : 'किसी मैसेज में तारीख नहीं मिली।');
+    const last = {}; q.rows.forEach(x => { last[x.date + x.site] = x; }); const list = Object.keys(last).sort().map(k => last[k]);
+    open('<h2>एक बार जाँच लें</h2><ul class="list">' + list.map(x => '<li><b>' + dmy(x.date) + '</b>, ' + esc(siteName(x.site)) + '<br>' + MPC.map(k => CAT[k] + ' <b>' + (x.n[k] || 0) + '</b>').join(', ') + ', OT <b>' + (x.ot === null ? '<span class="short">0?</span>' : x.ot + ' घंटे') + '</b></li>').join('') + '</ul>' + (list.some(x => x.ot === null) ? '<p class="err">जहाँ 0? है, वहाँ मैसेज में OT नहीं मिला। 0 माना जाएगा।</p>' : '') + (q.bad.length ? '<p class="err">ये लाइनें समझ नहीं आईं:</p><p>' + q.bad.map(esc).join('<br>') + '</p>' : '') + '<div class="row"><button class="go" id="cy">सही है, सेव करें</button><button id="cb">वापस</button></div>');
+    $('#cb').onclick = countsView;
+    $('#cy').onclick = z => run(z.target, async () => {
+      await call('saveCounts', { rows: list.map(x => ({ date: x.date, site: x.site, n: x.n, ot: x.ot || 0 })) }); dlg.close();
+      const ds = list.map(x => x.date).sort(); if (ds[0] < bFrom || ds[ds.length - 1] > bTo) { bFrom = ds[0] < bFrom ? ds[0] : bFrom; bTo = ds[ds.length - 1] > bTo ? ds[ds.length - 1] : bTo; }
+      billSites = Array.from(new Set(billSites.concat(list.map(x => x.site)))); billView(); say(list.length + ' दिन की गिनती सेव हो गई');
+      drawBill(await call('bill', { from: bFrom, to: bTo, sites: billSites }));
+    });
+  };
+}
+
+/* मालिक का पूरा हिसाब: सब साइट, हर महीना */
+const MH = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'], mname = m => MH[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4);
+async function allView() {
+  const q = await load(main, () => call('summary')); if (!q) return;
+  if (!q.months.length) { main.innerHTML = '<h2>अभी कोई हिसाब नहीं है</h2><p>हाज़िरी भरते ही यहाँ महीने का कुल दिखेगा।</p>'; return; }
+  const x = q.months.find(m => m.month === month) || q.months[0], red = n => n < 0 ? '<span class="short">घाटा ' + rs(-n) + '</span>' : rs(n), box = (t, v) => '<div>' + t + '<b>' + v + '</b></div>';
+  main.innerHTML = '<h2>' + mname(x.month) + ', सब साइट मिलाकर</h2><h3>लेबर</h3><div class="sum">' + box('कुल हाज़िरी', x.days) + box('ओवरटाइम', x.ot + ' घंटे') + box('लेबर का बना', rs(x.labour)) + box('कॉन्ट्रैक्टर ने दिया', rs(x.paidO)) + box('सुपरवाइज़र ने दिया', rs(x.paidS)) + '</div><h3>कंपनी</h3><div class="sum">' + box('कंपनी का बिल', rs(x.bill)) + box('कंपनी से मिला', rs(x.got)) + box('बचत (बिल − लेबर)', red(x.save)) + '</div><h3>आज तक का बाकी</h3><div class="sum">' + box('लेबर को देना', rs(q.due)) + box('लेबर पर टूट', q.short ? '<span class="short">' + rs(q.short) + '</span>' : rs(0)) + box('सेव बिलों का कंपनी से लेना', rs(q.company)) + '</div><p class="soft">बिल में GST और बचत में दूसरे खर्च नहीं जुड़े हैं।</p>' +
+    '<h2>हर महीना</h2><p class="soft">महीना दबाकर उसका हिसाब देखें।</p><div class="scroll"><table id="mt"><thead><tr><th>महीना<th>बचत<th>कंपनी का बिल<th>लेबर का बना<th>हाज़िरी<th>OT<th>कंपनी से मिला</thead><tbody>' + q.months.map(m => '<tr data-id="' + m.month + '" aria-current="' + (m === x) + '"><td><button class="link">' + mname(m.month) + '</button><td>' + red(m.save) + '<td>' + rs(m.bill) + '<td>' + rs(m.labour) + '<td>' + m.days + '<td>' + m.ot + '<td>' + rs(m.got)).join('') + '</tbody></table></div><p><button id="gm">' + mname(x.month) + ' में हर लेबर का हिसाब</button></p>';
+  $('#mt').tBodies[0].onclick = e => { const t = e.target.closest('tr'); if (t) { month = t.dataset.id; allView(); scrollTo(0, 0); } };
+  $('#gm').onclick = () => { month = x.month; mSite = ''; tab = 'month'; show(); };
 }
 async function oldBills() {
   const l = await call('bills').catch(e => { say(e.message); });
@@ -438,6 +523,7 @@ function mpRows(site) {
     const k = [d, work, ot, r.hrs[d]].join('|'), x = g[k] || (g[k] = { d: d, work: work, ot: ot, hrs: r.hrs[d], n: {} });
     x.n[r.cat] = (x.n[r.cat] || 0) + 1;
   }));
+  (site.counts || []).forEach(q => { const n = {}; MPC.forEach(k => { if (q.n[k]) n[k] = q.n[k]; }); if (Object.keys(n).length) g['c' + q.date] = { d: q.date, work: site.hours, ot: q.ot, hrs: site.hours, n: n }; });
   const size = x => total(MPC, k => x.n[k] || 0);
   return Object.keys(g).map(k => g[k]).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : size(b) - size(a));
 }
@@ -455,7 +541,7 @@ function mpSheet(b, types) {
     M.push('A' + i + ':F' + i, 'G' + i + ':I' + i, 'J' + i + ':K' + i, 'L' + i + ':M' + i, 'N' + i + ':P' + i); H[i] = 21;
   };
   const colOf = i => 'GHIJK'[i], sumOf = t => i => MPC.map((k, x) => types[k] === t ? colOf(x) + i : '').filter(Boolean).join('+') || '0';
-  b.sites.filter(s => s.rows.length).forEach(s => {
+  b.sites.filter(s => mpRows(s).length).forEach(s => {
     const own = {}; (s.sums || []).forEach(x => { own[x.key] = x.rate; });
     band('Location: ' + s.name);
     const list = mpRows(s), a = R.length + 1, z = R.length + list.length;
@@ -515,7 +601,11 @@ const inp = (id, label, v, extra) => '<label>' + label + '<input id="' + id + '"
 const tick = (id, label, on) => '<label class="tick"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' + label + '</label>';
 function form(title, body, action, collect) {
   open('<h2>' + title + '</h2><form id="ff">' + body + '<p class="err" id="fe" hidden></p><div class="row"><button class="go">सेव करें</button><button type="button" data-x>रहने दें</button></div></form>');
-  $('#ff').onsubmit = e => { e.preventDefault(); run($('#ff .go'), async () => { try { S = await call(action, collect()); dlg.close(); setView(); say('सेव हो गया'); } catch (x) { const f = $('#fe'); if (f) { f.textContent = x.message; f.hidden = false; } } }); };
+  $('#ff').onsubmit = e => { e.preventDefault(); run($('#ff .go'), async () => { try { const sent = collect(); S = await call(action, sent); dlg.close(); setView(); say('सेव हो गया'); if (action === 'saveUser' && sent.pin && window.NATIVE && NATIVE.link()) invite(sent); } catch (x) { const f = $('#fe'); if (f) { f.textContent = x.message; f.hidden = false; } } }); };
+}
+function invite(u) {
+  const t = 'लेबर हिसाब ऐप\n1. ऐप इंस्टॉल करें\n2. "टीम के साथ" दबाकर यह लिंक डालें:\n' + NATIVE.link() + '\n3. नाम: ' + u.name + '\nPIN: ' + u.pin;
+  open('<h2>' + esc(u.name) + ' को भेजें</h2><p style="white-space:pre-line;overflow-wrap:anywhere">' + esc(t) + '</p><p class="soft">सिर्फ़ उसी को भेजें, ग्रुप में नहीं। ऐप की APK फ़ाइल भी साथ भेजें।</p><div class="row"><a class="btn" target="_blank" rel="noopener" href="' + 'https://wa.me/?text=' + encodeURIComponent(t) + '">WhatsApp पर भेजें</a><button data-x>बंद करें</button></div>');
 }
 const num = 'inputmode="decimal"';
 const FORMS = {
@@ -589,7 +679,7 @@ async function xlsx(name, sheets) {
 }
 
 window.APP = {
-  readReport: readReport, say: say, ask: ask, open: open, call: call, close: () => dlg.close(),
+  readReport: readReport, readCounts: readCounts, say: say, ask: ask, open: open, call: call, close: () => dlg.close(),
   login: login,
   enter(t) { token = t; return start(); },
   /* फोन का बैक बटन: true = ऐप ने संभाल लिया */

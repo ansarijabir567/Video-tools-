@@ -49,7 +49,7 @@
     push: () => { const t = Native.readData(); if (t && t !== 'ERROR' && JSON.parse(t).sheets.Sites.length > 1) push(t); else pick(push); }
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-nat]'); if (b) try { DO[b.dataset.nat](); } catch (x) { APP.say('यह फ़ाइल सही नहीं है'); } });
-  window.NATIVE = { settings: empty => '<h2>फोन और डेटा</h2>' + (LOCAL
+  window.NATIVE = { link: () => LOCAL ? '' : ls.getItem('url'), settings: empty => '<h2>फोन और डेटा</h2>' + (LOCAL
     ? '<p class="soft">डेटा सिर्फ़ इसी फोन में है। फोन खोने से पहले बैकअप ज़रूरी है: हर हफ़्ते बैकअप लेकर WhatsApp या Drive में रखें।</p><p class="row"><button data-nat="backup">बैकअप भेजें</button><button data-nat="restore">बैकअप वापस डालें</button><button data-nat="team">टीम के साथ चलाएँ</button></p>'
     : '<p class="soft">डेटा आपकी Google Sheet में है।</p><p class="row">' + (empty ? '<button data-nat="push">फोन वाला डेटा यहाँ लाएँ</button>' : '') + '<button data-nat="team">लिंक बदलें</button></p>') };
 

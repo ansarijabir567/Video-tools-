@@ -3,7 +3,7 @@
 # चाहिए: apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java
 # हर नए वर्शन में AndroidManifest.xml का versionCode बढ़ाएँ और वही keystore लें, वरना पुराने पर इंस्टॉल नहीं होगा।
 set -euo pipefail
-cd "$(dirname "$0")"; key=$(realpath "$1"); out=$(realpath -m "$2"); t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+key=$(realpath "$1"); out=$(realpath -m "$2"); cd "$(dirname "$0")"; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 jar=/usr/lib/android-sdk/platforms/android-23/android.jar
 mkdir -p "$t/assets" "$t/cls"; node page.js "$t/assets/index.html"
 javac -nowarn --release 8 -encoding UTF-8 -cp $jar -d "$t/cls" src/app/labour/*.java
