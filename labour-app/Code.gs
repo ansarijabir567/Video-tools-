@@ -297,7 +297,7 @@ const ACTIONS = {
       });
       const lines = CATS.filter(c => units[c]).map(c => {
         const rate = num_(types[c] === 'U' ? x.unskilled : x.skilled);
-        return { cat: c, type: types[c], days: days[c], ot: ot[c], rate: rate, amount: money_(units[c] * rate) };
+        return { cat: c, type: types[c], days: days[c], ot: ot[c], units: units[c], rate: rate, amount: money_(units[c] * rate) };
       });
       return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: roster_(mine, workers) };
     });
@@ -528,8 +528,8 @@ function roster_(att, workers) {
   const rows = {};
   att.forEach(a => {
     const k = a.worker + '|' + a.cat;
-    const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, ot: {}, total: 0, otTotal: 0, earned: 0 });
-    r.marks[a.date] = num_(a.p); r.total += num_(a.p); r.earned += pay1_(a);
+    const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, ot: {}, hrs: {}, total: 0, otTotal: 0, earned: 0 });
+    r.marks[a.date] = num_(a.p); r.hrs[a.date] = num_(a.hrs) || 8; r.total += num_(a.p); r.earned += pay1_(a);
     if (num_(a.ot)) { r.ot[a.date] = num_(a.ot); r.otTotal += num_(a.ot); }
   });
   return Object.keys(rows).map(k => { rows[k].earned = money_(rows[k].earned); return rows[k]; })

@@ -142,7 +142,7 @@ const val = (r, k) => dirty[r.id] && dirty[r.id][k] !== undefined ? dirty[r.id][
 function drawDay() {
   main.innerHTML = '<label style="max-width:220px">तारीख<input type="date" id="dt" value="' + date + '" max="' + S.today + '"></label><div class="sites" id="sl">' + over.map(o =>
     '<button data-s="' + o.site + '" aria-pressed="' + (o.site === site) + '">' + esc(siteName(o.site)) + '<small>' + (o.marked ? o.present + ' हाज़िर, ' + (o.marked - o.present) + ' ग़ैरहाज़िर' : 'रिपोर्ट नहीं आई') + (o.dist !== '' ? '<br>साइट से ' + (o.dist < 1000 ? o.dist + ' मीटर' : (o.dist / 1000).toFixed(1) + ' किमी') + ' दूर भरी' : '') + '</small></button>').join('') + '</div>' +
-    (rows.length ? '<h2>' + esc(siteName(site)) + '</h2><div class="row"><button id="pw">WhatsApp से भरें</button><button id="allp">बाकी सब P</button></div><p class="soft">A ग़ैरहाज़िर, ½ आधा दिन, P पूरा दिन। फिर ओवरटाइम के घंटे (3, 4, 5…) और आज का एडवांस।</p><ul class="list" id="wl">' + CATS.map(c => rows.filter(r => r.cat === c)).flat().map(r =>
+    (rows.length ? '<h2>' + esc(siteName(site)) + '</h2><div class="row"><button id="pw">WhatsApp से भरें</button><button id="allp">बाकी सब P</button><button id="allo">सबका OT</button></div><p class="soft">A ग़ैरहाज़िर, ½ आधा दिन, P पूरा दिन। फिर ओवरटाइम के घंटे (3, 4, 5…) और आज का एडवांस।</p><ul class="list" id="wl">' + CATS.map(c => rows.filter(r => r.cat === c)).flat().map(r =>
       '<li data-w="' + r.id + '"><div class="who"><b>' + esc(r.name) + '</b><span>' + CAT[r.cat] + '</span></div><div class="who"><span>कल: ' + (r.yp === '' ? 'नहीं भरा' : (MARK.find(m => m[0] === r.yp) || ['', r.yp])[1] + (r.yot ? ' + ' + r.yot + ' घंटे OT' : '')) + (r.yadv ? ', ' + rs(r.yadv) + ' लिया' : '') + '</span><span>बाकी ' + bal(r.bal) + '</span></div><div class="mark">' +
       MARK.map(m => '<button data-p="' + m[0] + '"' + (m[0] === '0' ? ' class="a"' : '') + ' aria-pressed="' + (val(r, 'p') === m[0]) + '">' + m[1] + '</button>').join('') +
       '<input data-k="ot" inputmode="decimal" placeholder="OT घंटे" aria-label="' + esc(r.name) + ' का ओवरटाइम" value="' + esc(val(r, 'ot') || '') + '"><input data-k="adv" inputmode="decimal" placeholder="₹ एडवांस" aria-label="' + esc(r.name) + ' का एडवांस" value="' + esc(val(r, 'adv') || '') + '"></div></li>').join('') + '</ul>'
@@ -154,6 +154,10 @@ function drawDay() {
   $('#wa').onclick = e => { if (Object.keys(dirty).length) { e.preventDefault(); say('पहले हाज़िरी सेव करें'); } };
   if (rows.length) {
     $('#pw').onclick = pasteReport;
+    $('#allo').onclick = () => {
+      open('<h2>सबका ओवरटाइम</h2><form id="of"><label>कितने घंटे (0 लिखें तो हट जाएगा)<input id="oh" inputmode="decimal" value="3" required></label><p class="soft">जो हाज़िर हैं, सिर्फ़ उन पर लगेगा। किसी का अलग हो तो बाद में बदल दें।</p><div class="row"><button class="go">सब पर लगाएँ</button><button type="button" data-x>रहने दें</button></div></form>');
+      $('#of').onsubmit = e => { e.preventDefault(); const h = Number($('#oh').value); if (!(h >= 0 && h <= 16)) return say('0 से 16 के बीच घंटे लिखें'); const l = rows.filter(r => Number(val(r, 'p')) > 0); if (!l.length) return say('पहले हाज़िरी लगाएँ'); l.forEach(r => setRow(r, 'ot', h ? String(h) : '')); dlg.close(); drawDay(); };
+    };
     $('#allp').onclick = () => { rows.forEach(r => { if (val(r, 'p') === '') setRow(r, 'p', '1'); }); drawDay(); };
     $('#wl').onclick = e => {
       const p = e.target.dataset.p; if (p === undefined) return;
@@ -358,9 +362,9 @@ function drawBill(b) {
     b.sites.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3>' + (s.lines.length ? '<table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे<th>रेट<th>रकम</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + '<br><span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot + '<td>' + rs(l.rate) + '<td>' + rs(l.amount)).join('') + '</tbody>' + (many ? '<tfoot><tr><td>साइट का कुल<td><td><td><td>' + rs(s.total) + '</tfoot>' : '') + '</table>' : '<p>इन तारीखों में हाज़िरी नहीं है।</p>') + (s.lines.some(l => !l.rate) ? '<p class="err">इस साइट का रेट सेटिंग में नहीं भरा है।</p>' : '')).join('') +
     '<h3>कुल हिसाब</h3><table><tbody>' + sums.map(x => '<tr><td>' + x[0] + '<td>' + x[1] + ' हाज़िरी' + (x[3] ? '<br>' + x[3] + ' घंटे OT' : '') + '<td>' + rs(x[2])).join('') + (b.gstRate ? '<tr><td>GST<td>' + b.gstRate + '%<td>' + rs(b.gst) : '') + '<tr class="total"><td>कुल बिल<td><td>' + rs(b.total) + '</tbody></table>' +
     (b.overlap && b.overlap.length ? '<p class="err noprint">ध्यान दें: इन तारीखों का बिल पहले भी सेव है: ' + b.overlap.map(esc).join(', ') + '</p>' : '') +
-    '<div class="noprint"><p class="row">' + (window.DEMO ? '' : '<button id="pr">प्रिंट / PDF</button>') + '<button id="bx">Excel डाउनलोड</button></p>' + (b.no ? '' : '<form id="sf" class="row" style="display:flex"><label>बिल नंबर<input id="bn" required></label><button class="go">बिल सेव करें</button></form>') + '</div>';
+    '<div class="noprint"><p class="row">' + (window.DEMO ? '' : '<button id="pr">प्रिंट / PDF</button>') + '<button id="bx">कंपनी की Excel (MP + Abstract)</button></p>' + (b.no ? '' : '<form id="sf" class="row" style="display:flex"><label>बिल नंबर<input id="bn" required></label><button class="go">बिल सेव करें</button></form>') + '</div>';
   if ($('#pr')) $('#pr').onclick = () => window.print();
-  $('#bx').onclick = e => run(e.target, () => billBook(b, sums));
+  $('#bx').onclick = e => run(e.target, () => billBook(b));
   if ($('#sf')) $('#sf').onsubmit = e => { e.preventDefault(); run($('#sf button'), async () => { await call('saveBill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id), total: b.total, no: $('#bn').value }); say('बिल सेव हो गया'); const l = await oldBills(), x = l && l.find(q => q.no === $('#bn').value.trim()); if (x) drawBill(x.data); }); };
   $('#bill').scrollIntoView();
 }
@@ -383,23 +387,82 @@ function receipts(b, left) {
   dlg.querySelectorAll('[data-r]').forEach(x => { x.onclick = () => ask(x.textContent + '?', async () => { await call('deleteReceipt', { id: x.dataset.r }); await again(); }); });
   $('#bd').onclick = () => ask('बिल ' + b.no + ' हटाएँ?', async () => { await call('deleteBill', { id: b.id }); dlg.close(); $('#bill').innerHTML = ''; await oldBills(); });
 }
-async function billBook(b, sums) {
-  const R = [[b.company || 'लेबर बिल'], [b.address || ''], [b.gstin ? 'GSTIN ' + b.gstin : ''], ['बिल नंबर', b.no || ''], ['तारीख', dmy(b.from) + ' से ' + dmy(b.to)], [], ['साइट', 'काम', 'प्रकार', 'हाज़िरी', 'OT घंटे', 'रेट', 'रकम']];
-  b.sites.forEach(s => s.lines.forEach(l => R.push([s.name, CAT[l.cat], TYPE[l.type], l.days, l.ot, l.rate, l.amount])));
-  R.push([]); sums.forEach(x => R.push([x[0], '', '', x[1], x[3], '', x[2]]));
-  if (b.gstRate) R.push(['GST ' + b.gstRate + '%', '', '', '', '', '', b.gst]);
-  R.push(['कुल बिल', '', '', '', '', '', b.total]);
+/* कंपनी को जाने वाली Excel: MP (रोज़ की गिनती), Abstract (रकम), फिर हर काम की हाज़िरी */
+const EN = { mason: 'Mason', carpenter: 'CARPENTER', fitter: 'BARBENDER', supervisor: 'SUP', helper: 'HELPER' }, MPC = Object.keys(EN);
+const START = 8, LUNCH = 1;
+const c = (v, s, f) => ({ v: v, s: s, f: f });
+const serial = d => Date.parse(d + 'T00:00:00Z') / 864e5 + 25569;
+/* एक दिन में सबके घंटे एक जैसे हों तो एक लाइन। आधा दिन या अलग OT वालों की उसी तारीख की अलग लाइन, ताकि जोड़ सही रहे। */
+function mpRows(site) {
+  const g = {};
+  site.rows.forEach(r => Object.keys(r.marks).forEach(d => {
+    const work = r.marks[d] * r.hrs[d], ot = r.ot[d] || 0;
+    if (!work && !ot) return;
+    const k = [d, work, ot, r.hrs[d]].join('|'), x = g[k] || (g[k] = { d: d, work: work, ot: ot, hrs: r.hrs[d], n: {} });
+    x.n[r.cat] = (x.n[r.cat] || 0) + 1;
+  }));
+  const size = x => total(MPC, k => x.n[k] || 0);
+  return Object.keys(g).map(k => g[k]).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : size(b) - size(a));
+}
+function mpSheet(b, types) {
+  const R = [], M = [], H = {}, blank = (n, s) => Array.from({ length: n }, () => c('', s));
+  const band = t => { R.push([c(t, 1)].concat(blank(15, 1))); M.push('A' + R.length + ':P' + R.length); H[R.length] = 24; };
+  band('S/C. ' + (b.company || ''));
+  R.push([c('S.No', 2), c('DATE', 2), c('WORKING HOURS', 2)].concat(blank(3, 2), c('LABOUR DETAILS', 2), blank(6, 2), c('Working HRS', 4), c('OT Hrs', 4), c('Remarks', 2)));
+  R.push([c('', 2), c('', 2), c('Start time', 2), c('Close Time', 2), c('Lunch hr', 4), c('Total Hrs', 4)].concat(MPC.map(k => c(EN[k], 3)), c('TOTAL SKILLED', 3), c('TOTAL UN SKILLED', 3), c('', 4), c('', 4), c('', 2)));
+  M.push('A2:A3', 'B2:B3', 'C2:F2', 'G2:M2', 'N2:N3', 'O2:O3', 'P2:P3'); H[3] = 80;
+  const colOf = i => 'GHIJK'[i], sumOf = t => i => MPC.map((k, x) => types[k] === t ? colOf(x) + i : '').filter(Boolean).join('+') || '0';
+  b.sites.filter(s => s.rows.length).forEach(s => {
+    band('Location: ' + s.name);
+    const list = mpRows(s), a = R.length + 1, z = R.length + list.length;
+    const count = (x, t) => total(MPC.filter(k => types[k] === t), k => x.n[k] || 0);
+    list.forEach((x, n) => {
+      const i = R.length + 1, hrs = x.work + x.ot, lunch = hrs > 5 ? LUNCH : 0;
+      R.push([c(n + 1, 5), c(serial(x.d), 6), c(START / 24, 7), c((START + lunch + hrs) / 24, 7), c(lunch / 24, 8), c(hrs / 24, 8, 'D' + i + '-C' + i + '-E' + i)].concat(MPC.map(k => c(x.n[k] || 0, 5)),
+        c(count(x, 'S'), 5, sumOf('S')(i)), c(count(x, 'U'), 5, sumOf('U')(i)), c(x.work, 5), c(x.ot, 5), c('', 5)));
+    });
+    const h = list[0].hrs, same = list.every(x => x.hrs === h), hours = t => total(list, x => count(x, t) * (x.work + x.ot)), units = t => total(list, x => count(x, t) * (x.work + x.ot) / x.hrs);
+    const foot = (label, S, U) => { R.push([c(label, 9)].concat(blank(10, 9), S, U, blank(3, 9))); M.push('A' + R.length + ':K' + R.length); };
+    const sp = q => 'SUMPRODUCT(' + q + a + ':' + q + z + ',N' + a + ':N' + z + '+O' + a + ':O' + z + ')';
+    foot('TOTAL MAN HOURS', c(hours('S'), 9, sp('L')), c(hours('U'), 9, sp('M')));
+    const t = R.length;
+    foot('TOTAL MAN DAYS' + (same ? ' (' + h + ' HRS)' : ''), c(units('S'), 10, same ? 'L' + t + '/' + h : ''), c(units('U'), 10, same ? 'M' + t + '/' + h : ''));
+  });
+  return { name: 'MP', rows: R, merges: M, heights: H, widths: [6, 12, 11, 12, 9, 10, 8, 8, 8, 8, 8, 10, 10, 10, 8, 24] };
+}
+function abstractSheet(b) {
+  const w = 9, R = [[c('S/C. ' + (b.company || ''), 1)].concat(Array.from({ length: w - 1 }, () => c('', 1)))], M = ['A1:I1'];
+  if (b.address) R.push([b.address]);
+  if (b.gstin) R.push(['GSTIN ' + b.gstin]);
+  R.push(['Bill No: ' + (b.no || '')], ['Period: ' + dmy(b.from) + ' to ' + dmy(b.to)], []);
+  R.push(['S.No', 'Location', 'Category', 'Type', 'Days', 'OT Hrs', 'Man days', 'Rate', 'Amount'].map(x => c(x, 2)));
+  const a = R.length + 1; let n = 0;
+  b.sites.forEach(s => s.lines.forEach(l => { const i = R.length + 1; R.push([c(++n, 5), c(s.name, 5), c(EN[l.cat].toUpperCase(), 5), c(l.type === 'U' ? 'UNSKILLED' : 'SKILLED', 5), c(l.days, 5), c(l.ot, 5), c(l.units, 10), c(l.rate, 10), c(l.amount, 10, 'ROUND(G' + i + '*H' + i + ',2)')]); }));
+  const z = R.length, all = [].concat.apply([], b.sites.map(s => s.lines));
+  const foot = (label, u, v, fu, f) => { const i = R.length + 1; R.push([c(label, 9)].concat(Array.from({ length: 5 }, () => c('', 9)), c(u, 10, fu), c('', 10), c(v, 10, f))); M.push('A' + i + ':F' + i); return i; };
+  const by = (t, label) => { const l = all.filter(x => x.type === t), sif = q => 'SUMIF(D' + a + ':D' + z + ',"' + label + '",' + q + a + ':' + q + z + ')'; return foot('TOTAL ' + label, total(l, x => x.units), total(l, x => x.amount), sif('G'), sif('I')); };
+  const p = by('S', 'SKILLED'), q = by('U', 'UNSKILLED');
+  const g = b.gstRate ? foot('GST ' + b.gstRate + '%', '', b.gst, '', 'ROUND((I' + p + '+I' + q + ')*' + b.gstRate + '/100,2)') : 0;
+  foot('GRAND TOTAL', '', b.total, '', 'I' + p + '+I' + q + (g ? '+I' + g : ''));
+  return { name: 'Abstract', rows: R, merges: M, widths: [7, 26, 14, 13, 9, 9, 11, 11, 15] };
+}
+async function billBook(b) {
   const full = b.sites.every(s => s.rows) ? b : await call('bill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id) });
+  const units = q => JSON.stringify(q.sites.map(s => s.lines.map(l => [l.cat, l.days, l.ot])));
+  const changed = full !== b && units(full) !== units(b), types = {};
+  MPC.forEach(k => { types[k] = JSON.parse(S.settings.types)[k]; });
+  b.sites.forEach(s => s.lines.forEach(l => { types[l.cat] = l.type; }));
   const days = []; for (let d = new Date(b.from + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= b.to; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
-  const sheets = CATS.map(c => {
-    const rows = []; full.sites.forEach(s => s.rows.filter(r => r.cat === c).forEach(r => {
-      rows.push([s.name, r.name, 'हाज़िरी'].concat(days.map(d => r.marks[d] === undefined ? '' : r.marks[d] === 0 ? 'A' : r.marks[d]), r.total));
-      rows.push(['', '', 'OT घंटे'].concat(days.map(d => r.ot[d] || ''), r.otTotal));
+  const sheets = MPC.map(k => {
+    const rows = []; full.sites.forEach(s => s.rows.filter(r => r.cat === k).forEach(r => {
+      rows.push([s.name, r.name, 'Present'].concat(days.map(d => r.marks[d] === undefined ? '' : r.marks[d] === 0 ? 'A' : r.marks[d]), r.total));
+      rows.push(['', '', 'OT Hrs'].concat(days.map(d => r.ot[d] || ''), r.otTotal));
     }));
-    const sum = (label, k) => ['कुल', '', label].concat(days.concat('').map((d, i) => total(rows.filter(r => r[2] === label), r => Number(r[i + 3]) || 0)));
-    return rows.length ? { name: CAT[c], rows: [['साइट', 'नाम', ''].concat(days.map(d => dmy(d).slice(0, 5)), 'कुल')].concat(rows, [sum('हाज़िरी'), sum('OT घंटे')]) } : null;
+    const sum = label => ['TOTAL', '', label].concat(days.concat('').map((d, i) => total(rows.filter(r => r[2] === label), r => Number(r[i + 3]) || 0)));
+    return rows.length ? { name: EN[k].toUpperCase(), rows: [['Location', 'Name', ''].concat(days.map(d => dmy(d).slice(0, 5)), 'Total').map(x => c(x, 2))].concat(rows, [sum('Present'), sum('OT Hrs')]) } : null;
   }).filter(Boolean);
-  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', sheets.concat({ name: 'बिल', rows: R }));
+  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', [mpSheet(Object.assign({}, full, { company: b.company }), types), abstractSheet(b)].concat(sheets));
+  if (changed) say('ध्यान दें: बिल सेव होने के बाद हाज़िरी बदली है, इसलिए MP शीट और रकम मेल नहीं खाएँगी।');
 }
 
 /* सेटिंग */
@@ -445,17 +508,25 @@ const FORMS = {
 };
 
 /* Excel फ़ाइल: बिना दबाई ZIP */
+/* 1 पीली पट्टी, 2 नीला शीर्षक, 3 खड़ा शीर्षक, 4 हल्का शीर्षक, 5 सेल, 6 तारीख, 7 समय, 8 घंटे, 9 कुल, 10 रकम */
+const STYLES = '<styleSheet xmlns="NS"><numFmts count="3"><numFmt numFmtId="164" formatCode="d\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm\\ AM/PM"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + ['FFF2D92B', 'FF9BC2E6', 'FFEDEDED'].map(x => '<fill><patternFill patternType="solid"><fgColor rgb="' + x + '"/></patternFill></fill>').join('') + '</fills><borders count="2"><border/><border>' + ['left', 'right', 'top', 'bottom'].map(x => '<' + x + ' style="thin"><color auto="1"/></' + x + '>').join('') + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="11"><xf/>' +
+  [[0, 2, 2], [0, 1, 3], [0, 1, 3, 90], [0, 1, 4], [0, 0, 0], [164, 0, 0], [165, 0, 0], [166, 0, 0], [0, 1, 0], [4, 0, 0]].map(x => '<xf numFmtId="' + x[0] + '" fontId="' + x[1] + '" fillId="' + x[2] + '" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"' + (x[3] ? ' textRotation="90"' : '') + '/></xf>').join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 async function xlsx(name, sheets) {
   const enc = new TextEncoder(), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', ns = 'http:/' + '/schemas.openxmlformats.org/', M = ns + 'spreadsheetml/2006/main', D = ns + 'officeDocument/2006/relationships', K = ns + 'package/2006/';
   const clean = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const col = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
   const CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
   const files = [
-    ['[Content_Types].xml', X + '<Types xmlns="' + K + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + CT + 'sheet.main+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="' + CT + 'worksheet+xml"/>').join('') + '</Types>'],
+    ['[Content_Types].xml', X + '<Types xmlns="' + K + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + CT + 'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + CT + 'styles+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="' + CT + 'worksheet+xml"/>').join('') + '</Types>'],
     ['_rels/.rels', X + '<Relationships xmlns="' + K + 'relationships"><Relationship Id="rId1" Type="' + D + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml', X + '<workbook xmlns="' + M + '" xmlns:r="' + D + '"><sheets>' + sheets.map((s, i) => '<sheet name="' + clean(s.name.replace(/[\[\]:*?\/\\]/g, '-').slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>'],
-    ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + K + 'relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + D + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>']
-  ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', X + '<worksheet xmlns="' + M + '"><cols><col min="1" max="2" width="22" customWidth="1"/></cols><sheetData>' + s.rows.map((r, y) => '<row r="' + (y + 1) + '">' + r.map((v, x) => v === '' ? '' : typeof v === 'number' ? '<c r="' + col(x) + (y + 1) + '"><v>' + v + '</v></c>' : '<c r="' + col(x) + (y + 1) + '" t="inlineStr"><is><t>' + clean(v) + '</t></is></c>').join('') + '</row>').join('') + '</sheetData></worksheet>']));
+    ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + K + 'relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + D + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + D + '/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', X + STYLES.replace('NS', M)]
+  ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', X + '<worksheet xmlns="' + M + '">' + (s.widths ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<cols>' + (s.widths || [22, 22]).map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + s.rows.map((r, y) => '<row r="' + (y + 1) + '"' + (s.heights && s.heights[y + 1] ? ' ht="' + s.heights[y + 1] + '" customHeight="1"' : '') + '>' + r.map((q, x) => {
+    const o = q && typeof q === 'object' ? q : { v: q }, at = '<c r="' + col(x) + (y + 1) + '"' + (o.s ? ' s="' + o.s + '"' : '');
+    if (o.v === '') return o.s ? at + '/>' : '';
+    return typeof o.v === 'number' ? at + '>' + (o.f ? '<f>' + clean(o.f) + '</f>' : '') + '<v>' + o.v + '</v></c>' : at + ' t="inlineStr"><is><t>' + clean(o.v) + '</t></is></c>';
+  }).join('') + '</row>').join('') + '</sheetData>' + (s.merges ? '<mergeCells count="' + s.merges.length + '">' + s.merges.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + (s.widths ? '<pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>' : '') + '</worksheet>']));
   const crc = b => { let c = -1; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return (c ^ -1) >>> 0; };
   const le = (n, z) => Array.from({ length: z }, (q, i) => n >>> 8 * i & 255);
   const parts = [], dir = []; let at = 0, size = 0;
