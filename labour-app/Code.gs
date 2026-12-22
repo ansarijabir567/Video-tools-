@@ -6,7 +6,7 @@
 const TABLES = {
   Users: ['id', 'name', 'role', 'sites', 'salt', 'pin', 'active'],
   Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active', 'skilledOt', 'unskilledOt'],
-  Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active'],
+  Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active', 'show', 'via'],
   Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at', 'ot', 'hrs'],
   Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted', 'giver'],
   Visits: ['id', 'date', 'site', 'lat', 'lng', 'dist', 'by', 'at'],
@@ -22,7 +22,7 @@ const DEFAULTS = {
   company: '', address: '', gstin: '', gst: '0', editDays: '3', dayHours: '8',
   types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
 };
-const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveRates', 'importAll', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt', 'saveCounts', 'deleteCount', 'claim'];
+const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveRates', 'importAll', 'saveWorker', 'saveMsg', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt', 'saveCounts', 'deleteCount', 'claim'];
 
 /* ---------- शुरू करना ---------- */
 
@@ -470,12 +470,26 @@ const ACTIONS = {
     if (CATS.indexOf(d.cat) < 0) throw new Error('काम चुनें');
     const wage = old && !own ? old.wage : amount_(d.wage);
     const opening = own ? signed_(d.opening) : (old ? old.opening : 0);
-    const w = { id: old ? old.id : id_(), name: text_(d.name, 60, 'नाम'), cat: d.cat, wage: wage, site: d.site, opening: opening, phone: text_(d.phone, 15), active: d.active ? '1' : '0' };
+    const w = { id: old ? old.id : id_(), name: text_(d.name, 60, 'नाम'), cat: d.cat, wage: wage, site: d.site, opening: opening, phone: text_(d.phone, 15), active: d.active ? '1' : '0',
+      show: own && d.show !== undefined ? (d.show ? '1' : '') : (old ? old.show : ''), via: d.via !== undefined ? (d.via === 'sms' ? 'sms' : '') : (old ? old.via : '') };
     if (old && own && d.wageFrom) {
       const from = date_(d.wageFrom);
       put_('Attendance', read_('Attendance').filter(a => a.worker === w.id && a.date >= from).map(a => Object.assign(a, { wage: wage })));
     }
     put_('Workers', [w]);
+    return ACTIONS.boot(u);
+  },
+
+  /* लेबर के मैसेज: रकम दिखे या नहीं (सिर्फ़ मालिक तय करता है), और WhatsApp या SMS */
+  saveMsg: function (u, d) {
+    if (d.show !== undefined) owner_(u);
+    if (!Array.isArray(d.ids) || d.ids.length > 1000) throw new Error('गलत सूची');
+    put_('Workers', d.ids.map(id => {
+      const w = Object.assign({}, needWorker_(u, id));
+      if (d.show !== undefined) w.show = d.show ? '1' : '';
+      if (d.via !== undefined) w.via = d.via === 'sms' ? 'sms' : '';
+      return w;
+    }));
     return ACTIONS.boot(u);
   },
 

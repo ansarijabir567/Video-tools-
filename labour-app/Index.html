@@ -53,7 +53,7 @@ dialog::backdrop{background:#001a16b3}dialog h2{margin-top:0}form{display:grid;g
 #msg{position:fixed;inset:10px 16px auto;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px;z-index:9}
 .err{color:var(--bad);font-weight:600}.demo{background:var(--lime);color:#00332c;padding:8px max(16px,calc(50vw - 500px));font-size:15px}
 .demo button{min-height:44px;background:#fff;color:#00332c;border-color:#9fb58c;margin:4px 6px 0 0}
-.rates{margin:10px 0 18px}.rates input{width:84px;text-align:end;padding:4px 8px;background:light-dark(#fff9d6,#3b3a1c)}.rates input[aria-invalid=true]{outline:3px solid var(--bad)}.total td{font-size:19px;font-weight:700}.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.names .p{background:var(--act);color:var(--onact)}.names .a{background:var(--bad);color:var(--bg)}tr[aria-current=true]{background:var(--field)}.login{max-width:380px;margin:40px auto}
+.rates{margin:10px 0 18px}.rates input{width:84px;text-align:end;padding:4px 8px;background:light-dark(#fff9d6,#3b3a1c)}.rates input[aria-invalid=true]{outline:3px solid var(--bad)}.total td{font-size:19px;font-weight:700}.send{background:var(--act);color:var(--onact);border-color:var(--act)}.show{background:var(--field);padding:12px;border-radius:8px;margin-bottom:12px}.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.names .p{background:var(--act);color:var(--onact)}.names .a{background:var(--bad);color:var(--bg)}tr[aria-current=true]{background:var(--field)}.login{max-width:380px;margin:40px auto}
 @media(max-width:600px){table{font-size:15px}th,td{padding:8px 4px}}
 @media print{:root{color-scheme:light}header,.bar,.noprint,.demo,#msg{display:none!important}main{padding:0}}
 </style>
@@ -203,26 +203,33 @@ function phoneOf(t) {
   return /^[6-9]\d{9}$/.test(n) ? '91' + n : '';
 }
 const balText = n => n < 0 ? 'आपने ज़्यादा लिया है (टूट): ' + rs(-n) : 'आपका बाकी: ' + rs(n);
-function dayText(r) {
+function dayText(r, show) {
   const x = Number(r.p), adv = r.adv + r.adv2, m = { 0: 'ग़ैरहाज़िर (A)', 0.5: 'आधा दिन', 1: 'हाज़िर (P)' };
-  return [r.name + ' जी', 'तारीख ' + dmy(date) + ', साइट ' + siteName(site), 'आज: ' + (m[x] || x + ' हाज़िरी') + (r.ot ? ' + OT ' + r.ot + ' घंटे' : ''), 'आज की कमाई: ' + rs((x + r.ot / r.hrs) * r.wage)]
-    .concat(adv ? ['आज लिया एडवांस: ' + rs(adv)] : [], 'इस महीने: ' + r.mdays + ' हाज़िरी' + (r.mot ? ' + ' + r.mot + ' घंटे OT' : '') + ' = ' + rs(r.mpay), balText(r.bal)).join('\n');
+  return [r.name + ' जी', 'तारीख ' + dmy(date) + ', साइट ' + siteName(site), 'आज: ' + (m[x] || x + ' हाज़िरी') + (r.ot ? ' + OT ' + r.ot + ' घंटे' : '')].concat(show ? ['आज की कमाई: ' + rs((x + r.ot / r.hrs) * r.wage)] : [])
+    .concat(adv ? ['आज लिया एडवांस: ' + rs(adv)] : [], 'इस महीने: ' + r.mdays + ' हाज़िरी' + (r.mot ? ' + ' + r.mot + ' घंटे OT' : '') + (show ? ' = ' + rs(r.mpay) : ''), show ? balText(r.bal) : []).join('\n');
 }
-function sendButtons(phone, text) {
-  return '<a class="btn" data-sent target="_blank" rel="noopener" href="' + 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text) + '">WhatsApp</a><a class="btn" data-sent data-sms="' + phone + '" data-text="' + esc(text) + '" href="sms:+' + phone + '?&body=' + encodeURIComponent(text) + '">SMS</a>';
+function sendButton(phone, text, via) {
+  return via === 'sms' ? '<a class="btn send" data-sent data-sms="' + phone + '" data-text="' + esc(text) + '" href="sms:+' + phone + '?&body=' + encodeURIComponent(text) + '">SMS भेजें</a>'
+    : '<a class="btn send" data-sent target="_blank" rel="noopener" href="' + 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text) + '">WhatsApp भेजें</a>';
 }
 function smsClick(e) { const a = e.target.closest('[data-sms]'); if (a && window.NATIVE) { e.preventDefault(); Native.sms(a.dataset.sms, a.dataset.text); } }
 function messages() {
   const key = 'sent.' + date + '.' + site; let sent = {};
   try { sent = JSON.parse(store.get(key) || '{}'); } catch (e) { }
-  const list = rows.filter(r => r.p !== '').map(r => ({ r: r, phone: phoneOf((S.workers.find(w => w.id === r.id) || {}).phone) }));
-  open('<h2>लेबर को मैसेज</h2><p class="soft">' + dmy(date) + ', ' + esc(siteName(site)) + '। बटन दबाने पर मैसेज लिखा हुआ खुलेगा, वहाँ सिर्फ़ भेजें दबाएँ। हर लेबर को सिर्फ़ उसका अपना हिसाब जाता है।</p><ul class="list" id="ml">' + list.map(x => '<li data-w="' + x.r.id + '"><div class="who"><b>' + esc(x.r.name) + '</b><span class="st">' + (sent[x.r.id] ? 'खोला गया' : '') + '</span></div><div class="row" style="margin-top:6px">' + (x.phone ? sendButtons(x.phone, dayText(x.r)) : '<button data-ph>मोबाइल नंबर डालें</button>') + '</div></li>').join('') + '</ul>' + '<details><summary>मैसेज ऐसा दिखेगा</summary><p style="white-space:pre-line">' + esc(dayText(list[0].r)) + '</p></details><button data-x style="margin-top:14px">बंद करें</button>');
+  const list = rows.filter(r => r.p !== '').map(r => ({ r: r, w: S.workers.find(w => w.id === r.id) || {} })), o = owner(), all = list.every(x => x.w.show === '1');
+  const put = d => call('saveMsg', d).then(b => { S = b; const y = dlg.scrollTop; messages(); dlg.scrollTop = y; });
+  open('<h2>लेबर को मैसेज</h2><p class="soft">' + dmy(date) + ', ' + esc(siteName(site)) + '। मैसेज लिखा हुआ खुलेगा, वहाँ भेजें दबाएँ। हर लेबर को सिर्फ़ उसका अपना हिसाब जाता है।</p>' + (o ? '<div class="show"><b>मैसेज में रेट और रकम</b><div class="row"><button id="s1">सबको दिखाएँ</button><button id="s0">किसी को नहीं</button></div><p class="soft">या नीचे हर नाम पर अलग से चुनें। रकम न दिखाएँ तो हाज़िरी, OT और लिया हुआ एडवांस जाता है।</p></div>' : '') +
+    '<ul class="list" id="ml">' + list.map(x => { const ph = phoneOf(x.w.phone); return '<li data-w="' + x.r.id + '"><div class="who"><b>' + esc(x.r.name) + '</b><span class="st">' + (sent[x.r.id] ? 'खोला गया' : '') + '</span></div>' + (o ? '<label class="tick"><input type="checkbox" data-show' + (x.w.show === '1' ? ' checked' : '') + '>रकम दिखाएँ</label>' : '') + '<div class="row">' + (ph ? sendButton(ph, dayText(x.r, x.w.show === '1'), x.w.via) + '<button class="link fit" data-via="' + (x.w.via === 'sms' ? '' : 'sms') + '">' + (x.w.via === 'sms' ? 'WhatsApp पर भेजें' : 'WhatsApp नहीं है') + '</button>' : '<button data-ph>मोबाइल नंबर डालें</button>') + '</div></li>'; }).join('') + '</ul><details><summary>मैसेज ऐसा दिखेगा</summary><p style="white-space:pre-line">' + esc(dayText(list[0].r, list[0].w.show === '1')) + '</p></details><button data-x style="margin-top:14px">बंद करें</button>');
+  if (o) { const ids = list.filter(x => x.w.id).map(x => x.r.id); $('#s1').disabled = all; $('#s0').disabled = !list.some(x => x.w.show === '1'); $('#s1').onclick = e => run(e.target, () => put({ ids: ids, show: true })); $('#s0').onclick = e => run(e.target, () => put({ ids: ids, show: false })); }
   $('#ml').onclick = e => {
     const li = e.target.closest('li'); if (!li) return;
     if (e.target.closest('[data-ph]')) { dlg.close(); tab = 'set'; show(); return FORMS.worker(li.dataset.w); }
+    const v = e.target.closest('[data-via]'); if (v) return run(v, () => put({ ids: [li.dataset.w], via: v.dataset.via }));
     smsClick(e);
     if (e.target.closest('[data-sent]')) { sent[li.dataset.w] = 1; store.set(key, JSON.stringify(sent)); li.querySelector('.st').textContent = 'खोला गया'; }
   };
+  /* रकम वाला चुनाव सेव होने तक भेजने का बटन बंद, ताकि पुरानी रकम गलती से न जाए */
+  $('#ml').onchange = e => { if (e.target.dataset.show === undefined) return; const li = e.target.closest('li'); li.inert = true; put({ ids: [li.dataset.w], show: e.target.checked }).catch(x => { say(x.message); if ($('#ml')) messages(); }); };
 }
 /* सबको एक जैसा P + OT, और सिर्फ़ अलग वालों के नाम छाँटना */
 function everyone() {
@@ -372,7 +379,7 @@ async function card(id) {
   const r = range(), def = S.today >= r.from && S.today <= r.to ? S.today : r.to;
   open('<h2>' + esc(w.name) + '</h2><p class="soft">' + CAT[w.cat] + ', ' + esc(siteName(w.site)) + ', ' + rs(w.wage) + ' रोज़</p><div class="sum"><div>पिछला<b>' + bal(c.prev) + '</b></div><div>हाज़िरी<b>' + total(c.att, a => Number(a.p)) + '</b></div><div>ओवरटाइम<b>' + total(c.att, a => a.ot) + ' घंटे</b></div><div>कॉन्ट्रैक्टर ने दिया<b>' + rs(total(c.pay.filter(p => p.giver === 'O'), p => p.amount)) + '</b></div><div>सुपरवाइज़र ने दिया<b>' + rs(total(c.pay.filter(p => p.giver === 'S'), p => p.amount)) + '</b></div><div>अब बाकी<b>' + bal(Math.round(b * 100) / 100) + '</b></div></div>' +
     '<form id="pf"><div class="row"><label>तारीख<input type="date" id="pd" value="' + def + '" max="' + S.today + '" required></label><label>रकम ₹<input id="pa" inputmode="decimal" required></label></div><label>किसने दिया<select id="pg">' + opts([['O', GIVER.O], ['S', GIVER.S]], owner() ? 'O' : 'S') + '</select></label><label>नोट<input id="pn" placeholder="जैसे: नकद, PhonePe"></label><button class="go">पेमेंट जोड़ें</button></form>' +
-    '<table><thead><tr><th>तारीख<th>हाज़िरी<th>लिया<th>बाकी</thead><tbody>' + body + '</tbody></table><p class="soft">गलत पेमेंट हटाने के लिए उसकी रकम दबाएँ।</p>' + (phoneOf(w.phone) ? '<h3>यह हिसाब ' + esc(w.name) + ' को भेजें</h3><div class="row" id="cs2" style="margin-bottom:12px">' + sendButtons(phoneOf(w.phone), [w.name + ' जी', mname(month) + ' का हिसाब', 'पिछला: ' + (c.prev < 0 ? 'टूट ' + rs(-c.prev) : rs(c.prev)), 'हाज़िरी: ' + total(c.att, a => Number(a.p)) + ', OT: ' + total(c.att, a => a.ot) + ' घंटे', 'कमाई: ' + rs(total(c.att, a => a.pay)), 'लिया: ' + rs(total(c.pay, p => p.amount)), balText(Math.round(b * 100) / 100)].join('\n')) + '</div>' : '') + '<button data-x>बंद करें</button>');
+    '<table><thead><tr><th>तारीख<th>हाज़िरी<th>लिया<th>बाकी</thead><tbody>' + body + '</tbody></table><p class="soft">गलत पेमेंट हटाने के लिए उसकी रकम दबाएँ।</p>' + (phoneOf(w.phone) ? '<h3>यह हिसाब ' + esc(w.name) + ' को भेजें</h3><div class="row" id="cs2" style="margin-bottom:12px">' + sendButton(phoneOf(w.phone), [w.name + ' जी', mname(month) + ' का हिसाब'].concat(w.show === '1' ? ['पिछला: ' + (c.prev < 0 ? 'टूट ' + rs(-c.prev) : rs(c.prev))] : [], 'हाज़िरी: ' + total(c.att, a => Number(a.p)) + ', OT: ' + total(c.att, a => a.ot) + ' घंटे', w.show === '1' ? 'कमाई: ' + rs(total(c.att, a => a.pay)) : [], 'लिया: ' + rs(total(c.pay, p => p.amount)), w.show === '1' ? balText(Math.round(b * 100) / 100) : []).join('\n'), w.via) + '</div><p class="soft">' + (w.show === '1' ? 'इस मैसेज में रकम जाएगी।' : 'इस मैसेज में रेट और कमाई नहीं जाएगी।') + '</p>' : '') + '<button data-x>बंद करें</button>');
   if ($('#cs2')) $('#cs2').onclick = smsClick;
   const pid = newId();
   $('#pf').onsubmit = e => { e.preventDefault(); run($('#pf button'), async () => { await call('addPayment', { id: pid, worker: id, date: $('#pd').value, amount: $('#pa').value, note: $('#pn').value, giver: $('#pg').value }); say('पेमेंट जुड़ गया'); monthView(); await card(id); }); };
@@ -649,8 +656,8 @@ const FORMS = {
     if (!live().length) return say('पहले साइट जोड़ें');
     const w = S.workers.find(x => x.id === id) || { active: '1', site: site, cat: 'helper' }, o = owner();
     form(id ? 'लेबर बदलें' : 'नया लेबर', inp('f1', 'नाम', w.name, 'required') + '<div class="row"><label>काम<select id="f2">' + opts(CATS.map(c => [c, CAT[c]]), w.cat) + '</select></label><label>साइट<select id="f3">' + opts(S.sites.filter(s => s.active === '1' || s.id === w.site).map(s => [s.id, s.name]), w.site) + '</select></label></div><div class="row">' + inp('f4', 'लेबर को रोज़ का ₹', w.wage, num + (id && !o ? ' disabled' : ' required')) + inp('f5', 'मोबाइल', w.phone, 'inputmode="tel"') + '</div>' +
-      (o ? inp('f6', 'ऐप से पहले का बाकी ₹ (लेबर पर टूट हो तो माइनस में)', w.opening || '') + (id ? inp('f7', 'नया रेट पुरानी हाज़िरी पर भी लगाना हो तो किस तारीख से (नहीं तो खाली छोड़ें)', '', 'type="date" max="' + S.today + '"') : '') : '') + tick('f8', 'काम पर है', w.active === '1'), 'saveWorker',
-      () => ({ id: id, name: $('#f1').value, cat: $('#f2').value, site: $('#f3').value, wage: $('#f4').value, phone: $('#f5').value, opening: o ? $('#f6').value : 0, wageFrom: $('#f7') ? $('#f7').value : '', active: $('#f8').checked }));
+      (o ? inp('f6', 'ऐप से पहले का बाकी ₹ (लेबर पर टूट हो तो माइनस में)', w.opening || '') + (id ? inp('f7', 'नया रेट पुरानी हाज़िरी पर भी लगाना हो तो किस तारीख से (नहीं तो खाली छोड़ें)', '', 'type="date" max="' + S.today + '"') : '') : '') + (o ? tick('f9', 'मैसेज में रेट और रकम दिखाएँ', w.show === '1') : '') + tick('f10', 'WhatsApp नहीं है, SMS भेजना है', w.via === 'sms') + tick('f8', 'काम पर है', w.active === '1'), 'saveWorker',
+      () => ({ id: id, name: $('#f1').value, cat: $('#f2').value, site: $('#f3').value, wage: $('#f4').value, phone: $('#f5').value, opening: o ? $('#f6').value : 0, wageFrom: $('#f7') ? $('#f7').value : '', active: $('#f8').checked, via: $('#f10').checked ? 'sms' : '', show: o ? $('#f9').checked : undefined }));
   },
   user(id) {
     const u = S.users.find(x => x.id === id) || { active: '1', role: 'supervisor', sites: '' }, me = id === S.me.id, mine = u.sites.split(',');

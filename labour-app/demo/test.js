@@ -88,6 +88,11 @@ const pm = T.addDays_(t.slice(0, 7) + '-01', -1); go('saveDay', o, { date: pm, s
 const pb = go('bill', o, { from: pm, to: pm, sites: [A] }).total; go('saveRates', o, { id: A, rates: { S: 5000, U: 5000, SO: '', UO: '' } });
 assert.equal(go('bill', o, { from: pm, to: pm, sites: [A] }).total, pb); assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sites[0].sums[1].rate, 5000);
 no('claim', '', { name: 'X', pin: '999999' }, /पहले से/);
+// मैसेज में रकम दिखाना सिर्फ़ मालिक तय करता है, और बाद में सुपरवाइज़र के बदलाव से वह नहीं बदलता
+const wk = () => go('boot', o).workers.find(x => x.id === H); assert.equal(wk().show, '');
+no('saveMsg', s, { ids: [H], show: true }, /मालिक/); no('saveMsg', s, { ids: [M], via: 'sms' }, /आपकी साइट/);
+go('saveMsg', o, { ids: [H], show: true }); go('saveMsg', s, { ids: [H], via: 'sms' }); assert.deepEqual([wk().show, wk().via], ['1', 'sms']);
+go('saveWorker', s, { id: H, name: 'H', cat: 'helper', site: A, active: true, show: false }); assert.deepEqual([wk().show, wk().via], ['1', 'sms']);
 // PIN बदलने पर पुराना लॉगिन बंद, 5 गलत PIN पर ताला
 go('saveUser', o, { id: go('boot', o).users[1].id, name: 'Sup', pin: '333333', role: 'supervisor', sites: [A], active: true }); no('boot', s, {}, /LOGIN/);
 for (let i = 0; i < 5; i++) no('login', '', { name: 'Sup', pin: '0' }, /गलत है/); no('login', '', { name: 'Sup', pin: '333333' }, /15 मिनट/);
