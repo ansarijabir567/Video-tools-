@@ -1,7 +1,7 @@
 import React from 'react';
 import {loadFont} from '@remotion/fonts';
 import {CallToAction, ctaTapTimes} from './CallToAction';
-import {Overlay, Overlays, Punch, punchTransform} from './Overlays';
+import {Overlay, Overlays, Punch, PushIn, punchTransform} from './Overlays';
 
 // Poppins (SIL Open Font License), loaded from the public dir: fonts/poppins-*.woff2
 for (const w of [700, 800, 900]) {
@@ -9,7 +9,7 @@ for (const w of [700, 800, 900]) {
     loadFont({family: 'Poppins', url: staticFile(`fonts/poppins-${sub}-${w}-normal.woff2`), weight: String(w)});
   }
 }
-import {AbsoluteFill, Audio, OffthreadVideo, Sequence, interpolate, spring, staticFile,
+import {AbsoluteFill, Audio, Easing, OffthreadVideo, Sequence, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig} from 'remotion';
 
 export type Phrase = {start: number; end: number; text: string; check?: boolean};
@@ -32,12 +32,15 @@ export type ReelProps = {
   captionWeight?: number;
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
-  keywordColors?: Record<string, string>; // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
+  keywordColors?: Record<string, string>;
+  captionStyle?: 'pop' | 'smooth'; // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
   keywordPops?: boolean;    // pop sound on keywords (default true)
   overlays?: Overlay[];     // motion-graphic B-roll (Overlays.tsx)
   punches?: Punch[];        // quick zoom punches / shakes on the video
+  pushins?: PushIn[];
+  videoBlur?: {at: number; ramp: number; amount: number}; // blur the video from `at` on (end cards); no backdrop-filter       // slow continuous zooms (hide jump cuts inside a shot)
   sfxEvents?: {at: number; file: string; volume?: number}[]; // any sound at any time (public-dir files)
 };
 
@@ -65,15 +68,44 @@ const OUTLINE = [...Array(16)].map((_, i) => {
   return `${(Math.cos(a) * 6).toFixed(1)}px ${(Math.sin(a) * 6).toFixed(1)}px 0 #000`;
 }).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
 
-type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string; kwColors?: Record<string, string>};
+type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string; kwColors?: Record<string, string>;
+  smooth?: boolean};
+// thin, soft outline for the 'smooth' caption style
+const SOFT = [...Array(12)].map((_, i) => {
+  const a = (i / 12) * Math.PI * 2;
+  return `${(Math.cos(a) * 2.6).toFixed(1)}px ${(Math.sin(a) * 2.6).toFixed(1)}px 0 rgba(0,0,0,.9)`;
+}).join(',') + ', 0 4px 18px rgba(0,0,0,0.65)';
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a: string, b: string, k: number) => { const x = hex(a), y = hex(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
 const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phrase, keywords, st}) => {
-  const {font, top, bottom, size, weight, highlight, keyword, kwColors} = st;
+  const {font, top, bottom, size, weight, highlight, keyword, kwColors, smooth} = st;
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
   const words = toWords(phrase, keywords);
   const enter = spring({frame: frame - Math.round(phrase.start * fps), fps, config: {damping: 14}});
   const exit = interpolate(t, [phrase.end - 0.12, phrase.end + 0.08], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  if (smooth) {
+    const ease = Easing.out(Easing.cubic);
+    const out = interpolate(t, [phrase.end - 0.15, phrase.end + 0.05], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+    return (
+      <div style={{position: 'absolute', left: 90, right: 90, top, bottom, display: 'flex', flexWrap: 'wrap', justifyContent: 'center',
+        alignContent: 'center', columnGap: 14, rowGap: 2, opacity: out, transform: `translateY(${(1 - out) * -12}px)`}}>
+        {words.map((w) => {
+          const k = ease(interpolate(t, [w.start - 0.06, w.start + 0.16], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+          const on = interpolate(t, [w.start - 0.04, w.start + 0.06, w.end, w.end + 0.12], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+          const own = w.kw && kwColors ? kwColors[w.kw] : undefined;
+          const color = own ?? mix('#FFFFFF', highlight, on);
+          return (
+            <span key={w.start} style={{fontFamily: font, fontWeight: weight, fontSize: w.key ? size * 1.08 : size, lineHeight: 1.3, color,
+              textShadow: SOFT, opacity: k, filter: `blur(${(1 - k) * 6}px)`, display: 'inline-block',
+              transform: `translateY(${(1 - k) * 22}px) scale(${1 + on * 0.04})`}}>{w.text}</span>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div style={{position: 'absolute', left: 80, right: 80, top, bottom, display: 'flex', flexWrap: 'wrap',
       justifyContent: 'center', alignContent: 'center', columnGap: 24, rowGap: 0,
@@ -115,7 +147,8 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
-      <AbsoluteFill style={{transform: punchTransform(p.punches ?? [], now)}}>
+      <AbsoluteFill style={{transform: punchTransform(p.punches ?? [], now, p.pushins ?? []),
+        filter: p.videoBlur && now >= p.videoBlur.at ? `blur(${Math.min(1, (now - p.videoBlur.at) / p.videoBlur.ramp) * p.videoBlur.amount}px)` : undefined}}>
         <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
       </AbsoluteFill>
       {p.overlays ? <Overlays items={p.overlays} /> : null}
@@ -156,7 +189,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
           font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
           top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
-          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor, kwColors: p.keywordColors}} />
+          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor, kwColors: p.keywordColors, smooth: p.captionStyle === 'smooth'}} />
       ))}
     </AbsoluteFill>
   );

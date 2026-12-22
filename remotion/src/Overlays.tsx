@@ -19,6 +19,10 @@ export type Overlay =
   | {type: 'vhs'; at: number; dur: number; text?: string}
   | {type: 'sticker'; at: number; dur: number; lines: string[]; top?: number; rotate?: number}
   | {type: 'glow'; at: number; dur: number; x: number; y: number; r?: number; color?: string}
+  | {type: 'puppet'; at: number; dur: number; points: [number, number][]}
+  | {type: 'screentime'; at: number; dur: number; keys: [number, number][]}   // [time, minutes]
+  | {type: 'chains'; at: number; dur: number}
+  | {type: 'leak'; at: number; dur: number; warm?: boolean}
   | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
 const FONT = 'Poppins, "Noto Sans Devanagari", "Noto Color Emoji", sans-serif';
@@ -358,7 +362,7 @@ const EndCard: React.FC<Extract<Overlay, {type: 'endcard'}>> = ({at, dur, head, 
   const ts = pop(thanks.at);
   return (
     <AbsoluteFill style={{opacity: exit}}>
-      <AbsoluteFill style={{backdropFilter: `blur(${7 * enter}px)`, background: `rgba(10,12,20,${0.45 * enter})`}} />
+      <AbsoluteFill style={{background: `rgba(10,12,20,${0.45 * enter})`}} />
       <div style={{position: 'absolute', top: 330, left: 70, right: 70, borderRadius: 48, padding: '46px 40px 50px', background: 'rgba(255,255,255,0.97)',
         boxShadow: shadow, transform: `translateY(${(1 - enter) * 300}px)`, textAlign: 'center', fontFamily: FONT, overflow: 'hidden'}}>
         <div style={{position: 'absolute', top: 0, left: 0, right: 0, height: 18, background: 'linear-gradient(90deg,#FF9933,#ffffff,#138808)'}} />
@@ -372,6 +376,80 @@ const EndCard: React.FC<Extract<Overlay, {type: 'endcard'}>> = ({at, dur, head, 
         color: '#FFE14D', textShadow: outline, transform: `scale(${ts}) rotate(${Math.sin(t * 3) * 2}deg)`}}>{thanks.text}</div>
     </AbsoluteFill>
   );
+};
+
+// phone as puppeteer: a phone at the top, strings down to points on the person, swaying
+const Puppet: React.FC<Extract<Overlay, {type: 'puppet'}>> = ({at, dur, points}) => {
+  const {visible, enter, exit, t} = useLife(at, dur);
+  if (!visible) return null;
+  const px = 540 + Math.sin(t * 2.2) * 40, py = 150 - (1 - enter) * 400;
+  return (
+    <AbsoluteFill style={{opacity: exit}}>
+      <svg width={1080} height={1920} style={{position: 'absolute'}}>
+        {points.map(([x, y], i) => {
+          const sway = Math.sin(t * 3 + i) * 14, ey = py + (y + sway - py) * Math.min(1, enter * 1.2);
+          return <line key={i} x1={px - 120 + i * (240 / Math.max(1, points.length - 1))} y1={py + 120} x2={x + sway} y2={ey}
+            stroke="rgba(255,255,255,.85)" strokeWidth={4} style={{filter: 'drop-shadow(0 0 6px rgba(255,255,255,.7))'}} />;
+        })}
+      </svg>
+      <div style={{position: 'absolute', left: px - 140, top: py - 40, width: 280, height: 160, borderRadius: 30, background: 'linear-gradient(135deg,#222,#000)',
+        border: '6px solid #555', boxShadow: '0 20px 50px rgba(0,0,0,.6)', transform: `rotate(${Math.sin(t * 2.2) * 6}deg)`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 80}}>😈</div>
+      <div style={{position: 'absolute', left: 0, right: 0, top: py + 150, textAlign: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 52,
+        color: '#FFE14D', textShadow: outline, opacity: enter}}>🎭 असली मालिक कौन?</div>
+    </AbsoluteFill>
+  );
+};
+
+const ScreenTime: React.FC<Extract<Overlay, {type: 'screentime'}>> = ({at, dur, keys}) => {
+  const frame = useCurrentFrame(); const {visible, enter, exit, fps} = useLife(at, dur);
+  if (!visible) return null;
+  const now = frame / fps;
+  let m = keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) if (now >= keys[i][0]) {
+    const [t0, m0] = keys[i], [t1, m1] = keys[i + 1];
+    m = now >= t1 ? m1 : m0 + (m1 - m0) * ((now - t0) / (t1 - t0));
+  }
+  const mins = Math.round(m), h = Math.floor(mins / 60), mm = mins % 60;
+  const hot = Math.min(1, mins / 360);
+  const col = `rgb(${120 + 135 * hot},${220 - 170 * hot},${120 - 70 * hot})`;
+  return (
+    <div style={{position: 'absolute', left: 40, top: 120, padding: '18px 30px', borderRadius: 28, background: 'rgba(15,15,20,.78)',
+      border: `4px solid ${col}`, fontFamily: FONT, color: '#fff', transform: `translateX(${(1 - enter) * -500}px)`, opacity: exit,
+      boxShadow: `0 0 ${20 + hot * 30}px ${col}`}}>
+      <div style={{fontWeight: 800, fontSize: 34, opacity: 0.85}}>📱 स्क्रीन टाइम</div>
+      <div style={{fontWeight: 900, fontSize: 66, color: col}}>{h > 0 ? `${h} घंटे ` : ''}{mm} मिनट</div>
+    </div>
+  );
+};
+
+const Chains: React.FC<{at: number; dur: number}> = ({at, dur}) => {
+  const {visible, t, exit} = useLife(at, dur);
+  if (!visible) return null;
+  const k = Math.min(1, t / 0.45);
+  const link = (i: number, n: number, row: number) => {
+    const x = (i / n) * 1300 - 110, y = row + Math.sin(i * 0.6) * 20;
+    return <div key={`${row}-${i}`} style={{position: 'absolute', left: x, top: y, width: 90, height: 54, borderRadius: 30,
+      border: '14px solid #9a9a9a', boxShadow: 'inset 0 0 8px #000, 0 6px 12px rgba(0,0,0,.6)',
+      transform: `rotate(${i % 2 ? 0 : 90}deg) translateY(${(1 - k) * (i % 2 ? -900 : 900)}px)`,
+      background: 'transparent', borderColor: i % 2 ? '#b8b8b8' : '#8a8a8a'}} />;
+  };
+  return (
+    <AbsoluteFill style={{opacity: exit}}>
+      <AbsoluteFill style={{background: 'radial-gradient(circle at 50% 45%, transparent 30%, rgba(160,0,0,.45))'}} />
+      <div style={{position: 'absolute', inset: 0, transform: 'rotate(-18deg)'}}>{[...Array(18)].map((_, i) => link(i, 18, 980))}</div>
+      <div style={{position: 'absolute', inset: 0, transform: 'rotate(16deg)'}}>{[...Array(18)].map((_, i) => link(i, 18, 1050))}</div>
+    </AbsoluteFill>
+  );
+};
+
+const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, warm = true}) => {
+  const {visible, t} = useLife(at, dur);
+  if (!visible) return null;
+  const k = t / dur, a = Math.sin(Math.PI * k);
+  const c = warm ? '255,170,60' : '120,180,255';
+  return <AbsoluteFill style={{mixBlendMode: 'screen', opacity: a * 0.9,
+    background: `radial-gradient(ellipse 900px 1400px at ${-200 + k * 1500}px 700px, rgba(${c},0.95), rgba(255,80,80,.35) 40%, transparent 70%)`}} />;
 };
 
 export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
@@ -395,6 +473,10 @@ export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
         case 'sticker': return <Sticker key={i} {...o} />;
         case 'glow': return <Glow key={i} {...o} />;
         case 'endcard': return <EndCard key={i} {...o} />;
+        case 'puppet': return <Puppet key={i} {...o} />;
+        case 'screentime': return <ScreenTime key={i} {...o} />;
+        case 'chains': return <Chains key={i} {...o} />;
+        case 'leak': return <Leak key={i} {...o} />;
       }
     })}
   </>
@@ -402,8 +484,13 @@ export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
 
 // Video punch-ins / shakes: returns a CSS transform for the main video at the current time.
 export type Punch = {at: number; dur: number; scale: number; shake?: number};
-export const punchTransform = (punches: Punch[], t: number) => {
+export type PushIn = {at: number; dur: number; from: number; to: number};   // slow continuous zoom over a shot
+export const punchTransform = (punches: Punch[], t: number, pushins: PushIn[] = []) => {
   let s = 1, x = 0, y = 0;
+  for (const p of pushins) {
+    if (t < p.at || t > p.at + p.dur) continue;
+    const k = (t - p.at) / p.dur; s *= p.from + (p.to - p.from) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+  }
   for (const p of punches) {
     if (t < p.at || t > p.at + p.dur) continue;
     const k = (t - p.at) / p.dur;

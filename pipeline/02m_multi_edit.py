@@ -57,7 +57,7 @@ for pi, p in enumerate(edl["pieces"]):
                      "look": p.get("look", "none"), "zoom": p.get("zoom", 1.0)}); continue
     parts = speech_regions(s["path"], p["in"], p["out"], s.get("gain_db", 0)) if p.get("trim") and spd == 1 else [[p["in"], p["out"]]]
     for k, (a, b) in enumerate(parts):
-        z = p.get("zoom", 1.0) * (1.08 if (len(parts) > 1 and k % 2) else 1.0)
+        z = p.get("zoom", 1.0) * (edl.get("subcut_zoom", 1.08) if (len(parts) > 1 and k % 2) else 1.0)
         tempo = p.get("tempo", edl.get("tempo", 1.0)) if spd == 1 and not p.get("reverse") else 1.0
         segs.append({"piece": pi, "src": p["src"], "a": a, "b": b, "speed": spd * tempo, "tempo": tempo, "look": p.get("look", "none"), "zoom": z,
                      "reverse": bool(p.get("reverse"))})

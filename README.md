@@ -59,6 +59,9 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 Overlays add `feed` (phone-style reel feed with swipes, rail and double-tap hearts, full-screen or inset), `trophy`, `vhs` (rewind look),
 `sticker`, `glow` (phone light on the face) and `endcard` (blurred last frame, message lines, share pill, thanks). Captions take `keywordColors`.
 `04m` also writes `scratch`, `rewind` and `chime` SFX.
+v3: `puppet` (phone pulling strings), `screentime` (counter that climbs), `chains`, `leak` (light-leak transition) overlays;
+`pushins` (slow zoom over a shot, hides jump cuts), `videoBlur` (end-card background; avoids Chrome's backdrop-filter bug),
+`captionStyle: "smooth"` (soft fade/slide word reveal, thin outline); EDL `subcut_zoom: 1.0` turns off the zoom jump on sub-cuts.
  (several takes → one edit)
 
 ```bash
