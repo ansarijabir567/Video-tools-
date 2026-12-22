@@ -13,7 +13,13 @@ export type Overlay =
   | {type: 'dawa'; at: number; dur: number; text: string}
   | {type: 'label'; at: number; dur: number; text: string; top?: number; size?: number}
   | {type: 'flash'; at: number; dur: number; color?: string}
-  | {type: 'dip'; at: number; dur: number};
+  | {type: 'dip'; at: number; dur: number}
+  | {type: 'feed'; at: number; dur: number; mode?: 'full' | 'inset'; per?: number; start?: number; likeAt?: number[]}
+  | {type: 'trophy'; at: number; dur: number; title: string; big: string; sub: string}
+  | {type: 'vhs'; at: number; dur: number; text?: string}
+  | {type: 'sticker'; at: number; dur: number; lines: string[]; top?: number; rotate?: number}
+  | {type: 'glow'; at: number; dur: number; x: number; y: number; r?: number; color?: string}
+  | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
 const FONT = 'Poppins, "Noto Sans Devanagari", "Noto Color Emoji", sans-serif';
 const shadow = '0 18px 50px rgba(0,0,0,0.45)';
@@ -208,6 +214,166 @@ const Flash: React.FC<{at: number; dur: number; color?: string; dip?: boolean}> 
   return <AbsoluteFill style={{background: dip ? '#000' : color, opacity: o}} />;
 };
 
+// ---------- realistic reel feed (phone-screen POV) ----------
+const REELS = [
+  {bg: '#7B2FF7,#F107A3', actor: '🐱', extra: '🎶', cap: 'बिल्ली का डांस देखो 😂', user: '@billi_queen', likes: '1.2M', com: '8.4K'},
+  {bg: '#FF8C00,#FF2E63', actor: '🫓', extra: '🔥', cap: '100 रोटी चैलेंज 🫓🔥', user: '@roti_master', likes: '845K', com: '5.1K'},
+  {bg: '#00B4DB,#0083B0', actor: '🏍️', extra: '💨', cap: 'भाई ने कमाल कर दिया 😱', user: '@stunt_bhai', likes: '2.3M', com: '12K'},
+  {bg: '#11998E,#38EF7D', actor: '💸', extra: '🤑', cap: '5 मिनट में अमीर बनो 💸', user: '@paisa_guru', likes: '640K', com: '22K'},
+  {bg: '#1E3C72,#2A5298', actor: '🐟', extra: '🔪', cap: 'जापान वाले भैया 🐟', user: '@fish_cutting', likes: '3.1M', com: '9.8K'},
+  {bg: '#F857A6,#FF5858', actor: '🤣', extra: '😂', cap: 'हँसी रुकेगी नहीं 🤣', user: '@comedy_adda', likes: '1.9M', com: '31K'},
+  {bg: '#C31432,#240B36', actor: '🍜', extra: '🌙', cap: 'रात 2 बजे की भूख 🍜', user: '@midnight_food', likes: '990K', com: '4.4K'},
+  {bg: '#F7971E,#FFD200', actor: '🐶', extra: '⚽', cap: 'कुत्ते ने गोल मार दिया ⚽', user: '@doggo_fc', likes: '2.7M', com: '15K'},
+];
+const Icon: React.FC<{children: React.ReactNode; label?: string}> = ({children, label}) => (
+  <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4}}>
+    {children}{label ? <span style={{fontFamily: FONT, fontWeight: 800, fontSize: 34, color: '#fff', textShadow: '0 2px 6px #000'}}>{label}</span> : null}
+  </div>
+);
+const ReelCard: React.FC<{r: typeof REELS[number]; t: number; liked: number}> = ({r, t, liked}) => (
+  <div style={{position: 'absolute', inset: 0, background: `linear-gradient(165deg,${r.bg})`, overflow: 'hidden'}}>
+    {[...Array(10)].map((_, i) => (   // drifting background confetti of the reel's own emoji
+      <div key={i} style={{position: 'absolute', left: (random(`fx${r.user}${i}`) * 1000), top: ((random(`fy${r.user}${i}`) * 1900 - t * 220 * (1 + i % 3)) % 1920 + 1920) % 1920,
+        fontSize: 70, opacity: 0.35, transform: `rotate(${t * 60 * (i % 2 ? 1 : -1)}deg)`}}>{r.extra}</div>
+    ))}
+    <div style={{position: 'absolute', left: 0, right: 0, top: 560, textAlign: 'center', fontSize: 420,
+      transform: `translateY(${Math.sin(t * 9) * 40}px) rotate(${Math.sin(t * 6) * 12}deg) scale(${1 + Math.sin(t * 12) * 0.05})`,
+      filter: 'drop-shadow(0 30px 40px rgba(0,0,0,.35))'}}>{r.actor}</div>
+    <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: 260, background: 'linear-gradient(rgba(0,0,0,.45),transparent)'}} />
+    <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 620, background: 'linear-gradient(transparent,rgba(0,0,0,.7))'}} />
+    <div style={{position: 'absolute', right: 34, bottom: 380, display: 'flex', flexDirection: 'column', gap: 44, alignItems: 'center'}}>
+      <div style={{width: 96, height: 96, borderRadius: 48, background: '#fff', border: '5px solid #fff', fontSize: 60, display: 'flex',
+        alignItems: 'center', justifyContent: 'center'}}>{r.actor}</div>
+      <Icon label={r.likes}><div style={{transform: `scale(${1 + liked * 0.35})`}}><Heart size={96} color={liked > 0 ? '#FF2D55' : 'rgba(255,255,255,.95)'} /></div></Icon>
+      <Icon label={r.com}><svg width="88" height="88" viewBox="0 0 24 24"><path fill="#fff" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2z" /></svg></Icon>
+      <Icon label="शेयर"><svg width="88" height="88" viewBox="0 0 24 24"><path fill="#fff" d="M14 5l7 7-7 7v-4c-6 0-9 2-11 6 1-6 4-11 11-12V5z" /></svg></Icon>
+    </div>
+    <div style={{position: 'absolute', left: 40, right: 200, bottom: 70, fontFamily: FONT, color: '#fff', textShadow: '0 2px 8px #000'}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 18, fontWeight: 900, fontSize: 44}}>{r.user}
+        <span style={{border: '3px solid #fff', borderRadius: 14, padding: '2px 18px', fontSize: 34}}>Follow</span></div>
+      <div style={{fontWeight: 800, fontSize: 52, marginTop: 14}}>{r.cap}</div>
+      <div style={{fontWeight: 700, fontSize: 34, marginTop: 14, opacity: 0.9}}>♪ original audio · {r.user.slice(1)}</div>
+    </div>
+  </div>
+);
+const Feed: React.FC<Extract<Overlay, {type: 'feed'}>> = ({at, dur, mode = 'full', per = 0.55, start = 0, likeAt = []}) => {
+  const {visible, t, enter, exit} = useLife(at, dur);
+  if (!visible) return null;
+  const sw = 0.24;                                   // swipe takes 0.24 s, then the reel plays
+  const k = Math.floor(t / per), ph = t - k * per;
+  const move = ph > per - sw ? Easing.inOut(Easing.cubic)((ph - (per - sw)) / sw) : 0;
+  const pos = k + move;
+  const blur = Math.sin(Math.PI * move) * 10;
+  const cards = [Math.floor(pos), Math.floor(pos) + 1];
+  const liked = likeAt.reduce((m, l) => Math.max(m, t >= l - at && t < l - at + 0.6 ? 1 - (t - (l - at)) / 0.6 : 0), 0);
+  const inner = (
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
+      {cards.map((c) => (
+        <div key={c} style={{position: 'absolute', left: 0, top: (c - pos) * 1920, width: 1080, height: 1920, filter: `blur(${blur}px)`}}>
+          <ReelCard r={REELS[(c + start) % REELS.length]} t={t + c * 0.7} liked={liked} />
+        </div>
+      ))}
+      <div style={{position: 'absolute', top: 70, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 50, color: '#fff',
+        textShadow: '0 2px 8px #000'}}>रील्स</div>
+      <div style={{position: 'absolute', left: 0, bottom: 30, height: 8, width: `${((ph % per) / per) * 100}%`, background: 'rgba(255,255,255,.9)'}} />
+      {move > 0 ? <div style={{position: 'absolute', right: 300, top: 1500 - move * 700, fontSize: 170, opacity: 0.9,
+        filter: 'drop-shadow(0 10px 20px rgba(0,0,0,.5))'}}>👆</div> : null}
+      {liked > 0 ? <div style={{position: 'absolute', left: 300, top: 700, transform: `scale(${1.6 - liked * 0.6})`, opacity: liked}}><Heart size={420} /></div> : null}
+    </div>
+  );
+  if (mode === 'full') return <AbsoluteFill style={{opacity: Math.min(enter * 1.5, 1) * exit}}>{inner}</AbsoluteFill>;
+  return (
+    <div style={{position: 'absolute', left: 60, top: 230, width: 1080 * 0.47 + 36, height: 1920 * 0.47 + 36, borderRadius: 70, background: '#0b0b0b',
+      padding: 18, boxShadow: shadow, transform: `translateX(${(1 - enter) * -700}px) rotate(-5deg)`, opacity: exit}}>
+      <div style={{width: 1080 * 0.47, height: 1920 * 0.47, borderRadius: 54, overflow: 'hidden', position: 'relative'}}>
+        <div style={{width: 1080, height: 1920, transform: 'scale(0.47)', transformOrigin: 'top left', position: 'relative'}}>{inner}</div>
+      </div>
+    </div>
+  );
+};
+
+const Trophy: React.FC<Extract<Overlay, {type: 'trophy'}>> = ({at, dur, title, big, sub}) => {
+  const {visible, enter, exit, t, local, fps} = useLife(at, dur);
+  if (!visible) return null;
+  const shine = ((t * 0.9) % 1.4) / 1.4;
+  const bigIn = spring({frame: local - 14, fps, config: {damping: 8, stiffness: 150}});
+  return (
+    <div style={{position: 'absolute', top: 120, right: 40, width: 400, padding: '22px 10px 26px', borderRadius: 40, textAlign: 'center', overflow: 'hidden',
+      background: 'linear-gradient(160deg,#2b1a00,#6b4300 55%,#2b1a00)', border: '6px solid #FFD54F', boxShadow: `${shadow}, 0 0 40px rgba(255,213,79,.55)`,
+      transform: `scale(${enter}) rotate(${(1 - enter) * 20 + 3}deg)`, opacity: exit, fontFamily: FONT}}>
+      <div style={{position: 'absolute', top: 0, bottom: 0, width: 120, left: `${shine * 160 - 30}%`, background: 'linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)',
+        transform: 'skewX(-20deg)'}} />
+      <div style={{fontSize: 150, lineHeight: 1, transform: `rotate(${Math.sin(t * 6) * 6}deg)`}}>🏆</div>
+      <div style={{fontWeight: 900, fontSize: 40, color: '#FFE082', marginTop: 6}}>{title}</div>
+      <div style={{fontWeight: 900, fontSize: 104, lineHeight: 1.05, color: '#fff', textShadow: outline, transform: `scale(${bigIn})`}}>{big}</div>
+      <div style={{fontWeight: 800, fontSize: 36, color: '#FFE082'}}>{sub}</div>
+    </div>
+  );
+};
+
+const VHS: React.FC<{at: number; dur: number; text?: string}> = ({at, dur, text = '⏪ REWIND'}) => {
+  const {visible, t} = useLife(at, dur);
+  if (!visible) return null;
+  const tc = `00:${String(59 - Math.floor(t * 40) % 60).padStart(2, '0')}:${String(Math.floor(t * 900) % 60).padStart(2, '0')}`;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{background: 'repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 3px,transparent 3px 7px)', mixBlendMode: 'multiply'}} />
+      {[0, 1, 2].map((i) => <div key={i} style={{position: 'absolute', left: 0, right: 0, height: 26 + i * 10, top: ((t * (900 + i * 400) + i * 600) % 2100) - 100,
+        background: 'rgba(255,255,255,.22)', filter: 'blur(3px)'}} />)}
+      <div style={{position: 'absolute', top: 120, left: 60, fontFamily: 'monospace', fontWeight: 900, fontSize: 84, color: '#fff',
+        textShadow: '4px 0 #f0f, -4px 0 #0ff, 0 0 20px rgba(255,255,255,.6)', opacity: Math.floor(t * 6) % 2 ? 1 : 0.75}}>{text}</div>
+      <div style={{position: 'absolute', bottom: 330, right: 60, fontFamily: 'monospace', fontWeight: 900, fontSize: 56, color: '#fff',
+        textShadow: '3px 0 #f0f, -3px 0 #0ff'}}>{tc}</div>
+    </AbsoluteFill>
+  );
+};
+
+const Sticker: React.FC<Extract<Overlay, {type: 'sticker'}>> = ({at, dur, lines, top = 260, rotate = -6}) => {
+  const frame = useCurrentFrame(); const {visible, exit, fps} = useLife(at, dur);
+  if (!visible) return null;
+  return (
+    <div style={{position: 'absolute', top, left: 40, right: 40, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20, opacity: exit}}>
+      {lines.map((l, i) => {
+        const s = spring({frame: frame - Math.round((at + i * 0.35) * fps), fps, config: {damping: 9, stiffness: 200}});
+        return <div key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: i ? 74 : 120, color: i ? '#111' : '#FFE14D',
+          background: i ? '#fff' : 'transparent', padding: i ? '10px 34px' : 0, borderRadius: 24, textShadow: i ? 'none' : outline,
+          boxShadow: i ? shadow : 'none', transform: `scale(${s}) rotate(${rotate * (i ? -0.6 : 1)}deg)`}}>{l}</div>;
+      })}
+    </div>
+  );
+};
+
+const Glow: React.FC<Extract<Overlay, {type: 'glow'}>> = ({at, dur, x, y, r = 520, color = '120,170,255'}) => {
+  const {visible, t} = useLife(at, dur);
+  if (!visible) return null;
+  const flick = 0.85 + 0.15 * Math.sin(t * 7) * Math.sin(t * 2.3);
+  return <AbsoluteFill style={{mixBlendMode: 'screen', opacity: 0.55 * flick,
+    background: `radial-gradient(circle ${r}px at ${x}px ${y}px, rgba(${color},0.75), rgba(${color},0.25) 45%, transparent 75%)`}} />;
+};
+
+const EndCard: React.FC<Extract<Overlay, {type: 'endcard'}>> = ({at, dur, head, lines, share, thanks}) => {
+  const frame = useCurrentFrame(); const {visible, enter, exit, fps, t} = useLife(at, dur);
+  if (!visible) return null;
+  const pop = (s: number) => spring({frame: frame - Math.round(s * fps), fps, config: {damping: 11, stiffness: 160}});
+  const ts = pop(thanks.at);
+  return (
+    <AbsoluteFill style={{opacity: exit}}>
+      <AbsoluteFill style={{backdropFilter: `blur(${7 * enter}px)`, background: `rgba(10,12,20,${0.45 * enter})`}} />
+      <div style={{position: 'absolute', top: 330, left: 70, right: 70, borderRadius: 48, padding: '46px 40px 50px', background: 'rgba(255,255,255,0.97)',
+        boxShadow: shadow, transform: `translateY(${(1 - enter) * 300}px)`, textAlign: 'center', fontFamily: FONT, overflow: 'hidden'}}>
+        <div style={{position: 'absolute', top: 0, left: 0, right: 0, height: 18, background: 'linear-gradient(90deg,#FF9933,#ffffff,#138808)'}} />
+        <div style={{fontWeight: 900, fontSize: 76, color: '#111', marginTop: 10}}>📢 {head}</div>
+        {lines.map((l, i) => <div key={i} style={{fontWeight: 800, fontSize: 60, color: '#222', marginTop: 24, transform: `scale(${pop(l.at)})`}}>{l.text}</div>)}
+        <div style={{display: 'inline-flex', alignItems: 'center', gap: 16, marginTop: 40, padding: '20px 44px', borderRadius: 999,
+          background: 'linear-gradient(135deg,#25D366,#128C7E)', color: '#fff', fontWeight: 900, fontSize: 54, transform: `scale(${pop(share.at)})`,
+          boxShadow: '0 10px 30px rgba(18,140,126,.45)'}}>🔁 {share.text}</div>
+      </div>
+      <div style={{position: 'absolute', top: 1330, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 104,
+        color: '#FFE14D', textShadow: outline, transform: `scale(${ts}) rotate(${Math.sin(t * 3) * 2}deg)`}}>{thanks.text}</div>
+    </AbsoluteFill>
+  );
+};
+
 export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
   <>
     {items.map((o, i) => {
@@ -223,6 +389,12 @@ export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
         case 'label': return <Label key={i} {...o} />;
         case 'flash': return <Flash key={i} at={o.at} dur={o.dur} color={o.color} />;
         case 'dip': return <Flash key={i} at={o.at} dur={o.dur} dip />;
+        case 'feed': return <Feed key={i} {...o} />;
+        case 'trophy': return <Trophy key={i} {...o} />;
+        case 'vhs': return <VHS key={i} {...o} />;
+        case 'sticker': return <Sticker key={i} {...o} />;
+        case 'glow': return <Glow key={i} {...o} />;
+        case 'endcard': return <EndCard key={i} {...o} />;
       }
     })}
   </>

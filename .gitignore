@@ -8,3 +8,6 @@ projects/
 *.tar.gz
 # HyperFrames per-render state
 **/.hyperframes/video-state.json
+
+# downloaded RNNoise models (see 02b_level_voice.py)
+pipeline/models/

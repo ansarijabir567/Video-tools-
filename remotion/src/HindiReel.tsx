@@ -32,6 +32,7 @@ export type ReelProps = {
   captionWeight?: number;
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
+  keywordColors?: Record<string, string>; // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
   keywordPops?: boolean;    // pop sound on keywords (default true)
@@ -40,7 +41,7 @@ export type ReelProps = {
   sfxEvents?: {at: number; file: string; volume?: number}[]; // any sound at any time (public-dir files)
 };
 
-type Word = {text: string; start: number; end: number; key: boolean};
+type Word = {text: string; start: number; end: number; key: boolean; kw?: string};
 
 // Split a phrase into words and spread its time across them by length.
 const toWords = (p: Phrase, keywords: string[]): Word[] => {
@@ -52,8 +53,8 @@ const toWords = (p: Phrase, keywords: string[]): Word[] => {
     const d = ((p.end - p.start) * weights[i]) / total;
     const clean = w.replace(/[.,!?…।]/g, '');
     // Latin keywords: whole word, any case. Devanagari keywords: substring (catches suffixes like कैमरे).
-    const key = keywords.some((k) => /^[\x00-\x7F]+$/.test(k) ? clean.toLowerCase() === k.toLowerCase() : clean.includes(k));
-    const word = {text: w, start: t, end: t + d, key};
+    const kw = keywords.find((k) => /^[\x00-\x7F]+$/.test(k) ? clean.toLowerCase() === k.toLowerCase() : clean.includes(k));
+    const word = {text: w, start: t, end: t + d, key: kw !== undefined, kw};
     t += d;
     return word;
   });
@@ -64,9 +65,9 @@ const OUTLINE = [...Array(16)].map((_, i) => {
   return `${(Math.cos(a) * 6).toFixed(1)}px ${(Math.sin(a) * 6).toFixed(1)}px 0 #000`;
 }).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
 
-type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string};
+type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string; kwColors?: Record<string, string>};
 const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phrase, keywords, st}) => {
-  const {font, top, bottom, size, weight, highlight, keyword} = st;
+  const {font, top, bottom, size, weight, highlight, keyword, kwColors} = st;
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -81,7 +82,8 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phr
         const local = frame - Math.round(w.start * fps);
         const pop = spring({frame: local, fps, config: {damping: 9, stiffness: 220}});
         const active = t >= w.start && t < w.end;
-        const color = active ? highlight : w.key && keyword ? keyword : '#FFFFFF';
+        const own = w.kw && kwColors ? kwColors[w.kw] : undefined;
+        const color = own ?? (active ? highlight : w.key && keyword ? keyword : '#FFFFFF');
         return (
           <span key={w.start} style={{
             fontFamily: font, fontWeight: weight, fontSize: w.key ? size * 1.1 : size,
@@ -154,7 +156,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
           font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
           top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
-          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor}} />
+          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor, kwColors: p.keywordColors}} />
       ))}
     </AbsoluteFill>
   );

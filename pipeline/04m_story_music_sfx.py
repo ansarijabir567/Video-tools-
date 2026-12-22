@@ -3,7 +3,7 @@
 Music:  playful part (the cheerful loop from 04_make_music_sfx.py) up to --switch,
         a short silence (--gap), then a serious part: slow Am-F-C-G piano + warm pad at 72 BPM,
         with a gentle lift (soft kick + higher arpeggio) from --lift to the end (CTA).
-SFX:    clap, sparkle, tick, alarm, heart, swish, boom, ding, riser (+ whoosh/pop/shutter from step 4).
+SFX:    clap, applause, sparkle, tick, alarm, heart, swish, boom, ding, riser, scratch, rewind, chime (+ whoosh/pop/shutter from step 4).
 Usage:  04m_story_music_sfx.py OUT_DIR DURATION --switch 66.4 [--gap 0.6] [--lift 91.3]
 Writes OUT_DIR/music.wav (48 kHz stereo 16-bit) and the SFX wavs.
 """
@@ -136,4 +136,21 @@ save("ding.wav", dg)
 n = int(1.5 * SR); tt = np.arange(n) / SR
 rs = lowpass(noise(n), 300 + 7000 * (tt / tt[-1]) ** 2) * (tt / tt[-1]) ** 2 + 0.3 * np.sin(2 * np.pi * (200 * tt + 300 * tt * tt)) * (tt / tt[-1]) ** 2
 save("riser.wav", rs, norm=0.8)
+# record scratch: pitch-swept noisy tone, two quick strokes (freeze-frame "wait, what?")
+n = int(0.45 * SR); tt = np.arange(n) / SR; sc = np.zeros(n)
+for d, f0, f1 in ((0.0, 900, 200), (0.16, 250, 1100)):
+    i = int(d * SR); m = int(0.16 * SR); t2 = np.arange(m) / SR; f = np.linspace(f0, f1, m)
+    sc[i:i + m] += (np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.6 + lowpass(noise(m), f * 3) * 0.8) * np.sin(np.pi * t2 / t2[-1])
+save("scratch.wav", sc)
+# rewind: tape spin-back - fast warbling falling tone + hiss
+n = int(0.9 * SR); tt = np.arange(n) / SR
+f = 1800 * np.exp(-tt * 1.2) * (1 + 0.15 * np.sin(2 * np.pi * 23 * tt))
+rw = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.5 + lowpass(noise(n), 4000) * 0.25
+save("rewind.wav", rw * np.minimum(1, tt / 0.05) * np.minimum(1, (tt[-1] - tt) / 0.1))
+# outro chime: warm major arpeggio
+n = int(2.2 * SR); ch = np.zeros(n)
+for k, m in enumerate([72, 76, 79, 84]):
+    i = int(k * 0.11 * SR); t2 = np.arange(n - i) / SR
+    ch[i:] += (np.sin(2 * np.pi * hz(m) * t2) + 0.3 * np.sin(2 * np.pi * hz(m) * 2 * t2)) * env(n - i, 0.003, 0.9)
+save("chime.wav", ch)
 print("wrote music.wav + SFX to", a.out)

@@ -3,7 +3,9 @@
 
 For when a reel is shot as several takes/clips: pick the best piece of each, in any order.
 Per piece:  src (key into "sources"), in/out (seconds in that source),
-            speed (>1 = fast-forward, audio muted), look (named colour grade),
+            speed (>1 = fast-forward, audio muted), reverse (true = play backwards, e.g. a rewind effect),
+            freeze (seconds: hold the frame at `in` as a still, silent), tempo (speech speed-up with pitch kept,
+            e.g. 1.1; default = EDL "tempo", 1.0), look (named colour grade),
             zoom (1.0 = full frame; e.g. 1.1 punch-in), trim (true = cut pauses inside the piece),
             captions [[src_start, src_end, "text"], ...] in source time (moved onto the new timeline),
             tag (free label, kept in timeline.json for overlays / SFX).
@@ -50,10 +52,15 @@ def speech_regions(path, a, b, gain):
 segs = []          # flat list of rendered segments
 for pi, p in enumerate(edl["pieces"]):
     s = src[p["src"]]; spd = p.get("speed", 1.0)
+    if p.get("freeze"):     # still frame held for `freeze` seconds
+        segs.append({"piece": pi, "src": p["src"], "a": p["in"], "b": p["in"] + p["freeze"], "speed": 1.0, "freeze": True,
+                     "look": p.get("look", "none"), "zoom": p.get("zoom", 1.0)}); continue
     parts = speech_regions(s["path"], p["in"], p["out"], s.get("gain_db", 0)) if p.get("trim") and spd == 1 else [[p["in"], p["out"]]]
     for k, (a, b) in enumerate(parts):
         z = p.get("zoom", 1.0) * (1.08 if (len(parts) > 1 and k % 2) else 1.0)
-        segs.append({"piece": pi, "src": p["src"], "a": a, "b": b, "speed": spd, "look": p.get("look", "none"), "zoom": z})
+        tempo = p.get("tempo", edl.get("tempo", 1.0)) if spd == 1 and not p.get("reverse") else 1.0
+        segs.append({"piece": pi, "src": p["src"], "a": a, "b": b, "speed": spd * tempo, "tempo": tempo, "look": p.get("look", "none"), "zoom": z,
+                     "reverse": bool(p.get("reverse"))})
 
 t = 0.0; frames_total = 0
 for i, g in enumerate(segs):
@@ -62,18 +69,21 @@ for i, g in enumerate(segs):
     g["start"], g["end"] = round(frames_total / FPS, 4), round((frames_total + nf) / FPS, 4)
     frames_total += nf
     zw, zh = int(W * g["zoom"]) // 2 * 2, int(H * g["zoom"]) // 2 * 2
-    vf = (f"trim=start=0:end={g['b']-g['a']:.4f},setpts=(PTS-STARTPTS)/{g['speed']},"
-          f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
-          f"scale={zw}:{zh}:flags=lanczos,crop={W}:{H},{LOOKS[g['look']]},fps={FPS},format=yuv420p,setsar=1,trim=end_frame={nf}")
+    head = (f"trim=start_frame=0:end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={dur:.4f},"
+            if g.get("freeze") else f"trim=start=0:end={g['b']-g['a']:.4f},setpts=(PTS-STARTPTS)/{g['speed']},")
+    vf = (head + f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
+          f"scale={zw}:{zh}:flags=lanczos,crop={W}:{H},{LOOKS[g['look']]},fps={FPS},"
+          + ("reverse," if g.get("reverse") else "") + f"format=yuv420p,setsar=1,trim=end_frame={nf}")
     vp = f"{out}/pieces/v{i:03d}.mkv"
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{g['a']:.4f}", "-i", s["path"], "-map", "0:v:0", "-vf", vf, "-an",
          "-c:v", "libx264", "-preset", "fast", "-crf", "8", "-g", str(FPS), vp])
     ap = f"{out}/pieces/a{i:03d}.wav"
-    if g["speed"] == 1:
-        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(g["a"]), "-t", f"{dur:.4f}", "-i", s["path"], "-map", "0:a:0",
-             "-af", f"volume={s.get('gain_db', 0)}dB,apad,atrim=end={dur:.4f},afade=t=in:d=0.015,afade=t=out:st={max(0, dur-0.02):.4f}:d=0.02",
+    if g["speed"] == g.get("tempo", 1.0) and not g.get("freeze") and not g.get("reverse"):
+        tp = f"atempo={g['tempo']}," if g.get("tempo", 1.0) != 1.0 else ""
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(g["a"]), "-t", f"{(g['b'] - g['a']):.4f}", "-i", s["path"], "-map", "0:a:0",
+             "-af", f"volume={s.get('gain_db', 0)}dB,{tp}apad,atrim=end={dur:.4f},afade=t=in:d=0.015,afade=t=out:st={max(0, dur-0.02):.4f}:d=0.02",
              "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s24le", ap])
-    else:   # fast-forward: no voice (music + SFX carry it)
+    else:   # fast-forward / freeze / reverse: no voice (music + SFX carry it)
         run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", f"{dur:.4f}",
              "-c:a", "pcm_s24le", ap])
 

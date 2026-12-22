@@ -52,7 +52,14 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
   Dissolving a punched-in shot into a normal one shows a double image, which looks like a glitch on quick cuts.
   After changing cuts, `remap_captions.py old_timeline.json timeline.json captions*.json` moves caption times to match.
 
-## Multi-clip story reels (several takes → one edit)
+## Multi-clip story reels
+
+**v2 tools.** `02m` pieces also take `freeze` (hold a still), `reverse` (rewind) and `tempo` (speech speed-up with pitch kept; EDL-wide default `"tempo"`).
+`02b --rnnoise MODEL --presence` adds RNNoise denoise + a presence EQ (models: `curl -L -o pipeline/models/sh.rnnn https://raw.githubusercontent.com/richardpl/arnndn-models/master/sh.rnnn`).
+Overlays add `feed` (phone-style reel feed with swipes, rail and double-tap hearts, full-screen or inset), `trophy`, `vhs` (rewind look),
+`sticker`, `glow` (phone light on the face) and `endcard` (blurred last frame, message lines, share pill, thanks). Captions take `keywordColors`.
+`04m` also writes `scratch`, `rewind` and `chime` SFX.
+ (several takes → one edit)
 
 ```bash
 python3 pipeline/02m_multi_edit.py edl.json edit/        # cut pieces from several clips -> edit/edited.mp4, voice_raw.wav, timeline.json
