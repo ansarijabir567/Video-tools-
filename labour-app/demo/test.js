@@ -52,7 +52,10 @@ go('saveSettings', o, { gst: 0, editDays: 3, dayHours: 10, types: { helper: 'U' 
 const e1 = go('ledger', o, { from: t, to: t }), of = (e, i) => e.sites.find(x => x.id === i);
 assert.equal(e1.rows[0].earned - e0.rows[0].earned, 300); assert.equal(of(e1, A).earned - of(e0, A).earned, 300); assert.equal(of(e1, A).ot, 4);
 assert.equal(e1.rows.reduce((q, r) => q + r.earned, 0), e1.sites.reduce((q, r) => q + r.earned, 0));
-assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sub - b0, 350); assert.equal(go('day', s, { date: t, site: A }).rows[0].p, '1');
+assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sub - b0, 280); assert.equal(go('day', s, { date: t, site: A }).rows[0].p, '1');
+go('saveRates', o, { id: A, rates: { S: 900, U: 700, SO: '', UO: 100 } }); const bs = go('bill', o, { from: t, to: t, sites: [A] });
+assert.deepEqual(bs.sites[0].sums.map(x => [x.key, x.qty, x.rate, x.amount]), [['S', 0, 900, 0], ['U', 1, 700, 700], ['SO', 0, 90, 0], ['UO', 4, 100, 400]]); assert.equal(bs.total, 1100);
+no('saveRates', s, { id: A, rates: {} }, /मालिक/); no('importAll', s, {}, /मालिक/); no('importAll', o, { tables: { Sites: [] } }, /पहले से डेटा/);
 assert.equal(go('ledger', s, { from: t, to: t }).sites.length, 1);
 no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: '20' }] }, /16 घंटे/); no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: 'x' }] }, /16 घंटे/);
 // बचत = कंपनी का बिल - लेबर की कमाई, और सुपरवाइज़र को नहीं दिखती
@@ -65,7 +68,7 @@ go('deleteReceipt', o, { id: 'rcpt000001' }); assert.equal(go('bills', o)[0].got
 // रात की शीट ऐप के हिसाब से मेल खाती है, और दो बार चलने पर दोगुनी नहीं होती
 T.autoReport(); T.autoReport();
 const m = t.slice(0, 7), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).toISOString().slice(0, 10), cb = T.MEM['कंपनी बिल ' + m].d;
-assert.equal(cb[cb.length - 1][7], go('bill', o, { from: m + '-01', to: last, sites: [A, B] }).total); assert.equal(cb.filter(r => r[0] === 'कुल बिल').length, 1);
+assert.equal(cb[cb.length - 1][5], go('bill', o, { from: m + '-01', to: last, sites: [A, B] }).total); assert.equal(cb.filter(r => r[0] === 'कुल बिल').length, 1);
 assert(T.MEM['लेबर ' + m].d.some(r => r[0] === 'H' && r[4] === 4));
 // PIN बदलने पर पुराना लॉगिन बंद, 5 गलत PIN पर ताला
 go('saveUser', o, { id: go('boot', o).users[1].id, name: 'Sup', pin: '333333', role: 'supervisor', sites: [A], active: true }); no('boot', s, {}, /LOGIN/);

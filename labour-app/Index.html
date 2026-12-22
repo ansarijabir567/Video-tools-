@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1f1c);--ink:light-dark(#10241f,#eef6ee);--soft:light-dark(#50635d,#a9bdb5);--line:light-dark(#d5ddd8,#29453f);--field:light-dark(#f3f6f1,#14302b);--top:#00463c;--lime:#e6f5c8;--act:light-dark(#00463c,#e6f5c8);--onact:light-dark(#fff,#00332c);--bad:light-dark(#b8321d,#ff917f)}
+:root{--bg:#fff;--ink:#10241f;--soft:#50635d;--line:#d5ddd8;--field:#f3f6f1;--top:#00463c;--lime:#e6f5c8;--act:#00463c;--onact:#fff;--bad:#b8321d}
+@supports(color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1f1c);--ink:light-dark(#10241f,#eef6ee);--soft:light-dark(#50635d,#a9bdb5);--line:light-dark(#d5ddd8,#29453f);--field:light-dark(#f3f6f1,#14302b);--top:#00463c;--lime:#e6f5c8;--act:light-dark(#00463c,#e6f5c8);--onact:light-dark(#fff,#00332c);--bad:light-dark(#b8321d,#ff917f)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -52,7 +53,7 @@ dialog::backdrop{background:#001a16b3}dialog h2{margin-top:0}form{display:grid;g
 #msg{position:fixed;inset:10px 16px auto;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px;z-index:9}
 .err{color:var(--bad);font-weight:600}.demo{background:var(--lime);color:#00332c;padding:8px max(16px,calc(50vw - 500px));font-size:15px}
 .demo button{min-height:44px;background:#fff;color:#00332c;border-color:#9fb58c;margin:4px 6px 0 0}
-.total td{font-size:19px;font-weight:700}.login{max-width:380px;margin:40px auto}
+.rates{margin:10px 0 18px}.rates input{width:84px;text-align:end;padding:4px 8px;background:light-dark(#fff9d6,#3b3a1c)}.rates input[aria-invalid=true]{outline:3px solid var(--bad)}.total td{font-size:19px;font-weight:700}.login{max-width:380px;margin:40px auto}
 @media(max-width:600px){table{font-size:15px}th,td{padding:8px 4px}}
 @media print{:root{color-scheme:light}header,.bar,.noprint,.demo,#msg{display:none!important}main{padding:0}}
 </style>
@@ -108,12 +109,16 @@ function login() {
   $('#lf').onsubmit = e => { e.preventDefault(); run(e.submitter || $('#lf button'), async () => { token = (await call('login', { name: $('#ln').value, pin: $('#lp').value })).token; store.set('token', token); await start(); }); };
 }
 async function start() {
-  S = await call('boot');
+  /* पिछली बार की सूची से तुरंत खुलता है, नई सूची पीछे से आती है */
+  let old = null; try { old = window.LOCAL || window.DEMO ? null : JSON.parse(store.get('boot')); } catch (e) { }
+  const fresh = call('boot').then(b => { if (!window.LOCAL && !window.DEMO) store.set('boot', JSON.stringify(Object.assign({ token: token.slice(-12) }, b))); return b; });
+  if (old && old.token === token.slice(-12)) { S = old; S.today = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 10); fresh.then(b => { if (!S) return; const k = x => JSON.stringify([x.me, x.sites, x.workers]), changed = k(b) !== k(S); S = b; if (changed && !dlg.open && !Object.keys(dirty).length) show(); }, () => { }); }
+  else S = await fresh;
   date = S.today; month = S.today.slice(0, 7); billSites = null; tab = 'day';
   site = live().some(s => s.id === site) ? site : (live()[0] || {}).id || '';
-  $('#out').hidden = false; show();
+  $('#out').hidden = !!window.LOCAL; show();
 }
-$('#out').onclick = () => { token = null; store.set('token', null); login(); };
+$('#out').onclick = () => { token = null; store.set('token', null); store.set('boot', null); login(); };
 function show() {
   const t = owner() ? [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['bill', 'बिल'], ['set', 'सेटिंग']] : [['day', 'हाज़िरी'], ['month', 'हिसाब'], ['set', 'लेबर']];
   $('#nav').innerHTML = t.map(x => '<button data-t="' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('');
@@ -131,6 +136,7 @@ async function load(el, f) {
 const draftKey = () => 'draft.' + S.me.id + '.' + date + '.' + site;
 async function dayView() {
   if (!live().length) { main.innerHTML = '<h2>अभी कोई साइट नहीं है</h2><p>' + (owner() ? 'सेटिंग में जाकर पहली साइट और फिर लेबर जोड़ें।' : 'मालिक से कहें कि आपको साइट दें।') + '</p>'; return; }
+  if (!live().some(s => s.id === site)) site = live()[0].id;
   const d = await load(main, () => call('day', { date: date, site: site }));
   if (!d) return;
   rows = d.rows; over = d.overview;
@@ -297,7 +303,7 @@ async function monthView() {
   if (!l.length) { box.innerHTML = '<p>यहाँ अभी कोई लेबर नहीं है।</p>'; return; }
   const due = total(l.filter(r => r.bal > 0), r => r.bal), short = -total(l.filter(r => r.bal < 0), r => r.bal);
   box.innerHTML = '<div class="sum"><div>कुल हाज़िरी<b>' + total(l, r => r.days) + '</b></div><div>ओवरटाइम<b>' + total(l, r => r.ot) + ' घंटे</b></div><div>महीने की कमाई<b>' + rs(total(l, r => r.earned)) + '</b></div><div>महीने में दिया<b>' + rs(total(l, r => r.paid)) + '</b></div><div>देना बाकी<b>' + rs(due) + '</b></div><div>टूट<b class="' + (short ? 'short' : '') + '">' + rs(short) + '</b></div></div>' +
-    (owner() ? (() => { const x = (mSite ? st.filter(s => s.id === mSite) : st).filter(s => s.bill || s.earned), k = f => total(x, s => s[f]), v = n => n < 0 ? '<span class="short">घाटा ' + rs(-n) + '</span>' : rs(n); return x.length ? '<h3>मेरी बचत</h3><p class="soft">कंपनी के रेट और लेबर के रेट का फ़र्क। GST और दूसरे खर्च इसमें नहीं हैं।</p><table id="pt"><thead><tr><th>साइट<th>कंपनी का बिल<th>लेबर का खर्च<th>बचत</thead><tbody>' + x.map(s => '<tr><td>' + esc(siteName(s.id)) + '<td>' + rs(s.bill) + '<td>' + rs(s.earned) + '<td>' + v(s.save)).join('') + '</tbody><tfoot><tr><td>कुल<td>' + rs(k('bill')) + '<td>' + rs(k('earned')) + '<td>' + v(k('save')) + '</tfoot></table>' : ''; })() : '') +
+    (owner() ? (() => { const x = (mSite ? st.filter(s => s.id === mSite) : st).filter(s => s.bill || s.earned), k = f => total(x, s => s[f]), v = n => n < 0 ? '<span class="short">घाटा ' + rs(-n) + '</span>' : rs(n); return x.length ? '<h3>मेरी बचत</h3><p class="soft">कंपनी के रेट और लेबर के रेट का फ़र्क। GST और दूसरे खर्च इसमें नहीं हैं।</p><div class="scroll"><table id="pt"><thead><tr><th>साइट<th>कंपनी का बिल<th>लेबर का खर्च<th>बचत</thead><tbody>' + x.map(s => '<tr><td>' + esc(siteName(s.id)) + '<td>' + rs(s.bill) + '<td>' + rs(s.earned) + '<td>' + v(s.save)).join('') + '</tbody><tfoot><tr><td>कुल<td>' + rs(k('bill')) + '<td>' + rs(k('earned')) + '<td>' + v(k('save')) + '</tfoot></table></div>' : ''; })() : '') +
     (!mSite && st.length > 1 ? '<h3>साइट के हिसाब से</h3><div class="scroll"><table id="st"><thead><tr><th>साइट<th>हाज़िरी<th>OT घंटे<th>कमाई<th>दिया<th>बाकी<th>टूट</thead><tbody>' + st.map(s => '<tr data-id="' + s.id + '"><td><button class="link">' + esc(siteName(s.id)) + '</button><td>' + s.days + '<td>' + s.ot + '<td>' + rs(s.earned) + '<td>' + rs(s.paid) + '<td>' + rs(s.due) + '<td>' + (s.short ? '<span class="short">' + rs(s.short) + '</span>' : rs(0))).join('') + '</tbody><tfoot><tr><td>सब साइट का कुल' + ['days', 'ot', 'earned', 'paid', 'due', 'short'].map((k, i) => '<td>' + (i < 2 ? total(st, s => s[k]) : rs(total(st, s => s[k])))).join('') + '</tfoot></table></div><h3>लेबर के हिसाब से</h3>' : '') +
     '<p class="soft noprint">रोज़ का कार्ड देखने या पेमेंट डालने के लिए नाम दबाएँ।</p><div class="scroll"><table id="lt"><thead><tr><th>नाम<th>हाज़िरी<th>OT<th>ग़ैरहाज़िर<th>बाकी<th>कमाई<th>लिया<th>पिछला</thead><tbody>' + l.map(r => '<tr data-id="' + r.id + '"><td><button class="link">' + esc(r.name) + '</button><br><span class="soft">' + CAT[r.cat] + '</span><td>' + r.days + '<td>' + r.ot + '<td>' + r.absent + '<td>' + bal(r.bal) + '<td>' + rs(r.earned) + '<td>' + rs(r.paid) + '<td>' + bal(r.prev)).join('') + '</tbody></table></div><p class="row"><button id="lx">हिसाब की Excel</button><button id="rx">रोज़ की हाज़िरी की Excel</button></p>';
   $('#rx').onclick = e => run(e.target, async () => {
@@ -355,17 +361,48 @@ function billView() {
   });
   oldBills();
 }
+/* रेट बगल में भरें, रकम उसी वक्त दिखती है और रेट साइट के लिए याद रहता है */
+let rateJob = Promise.resolve();
+const cash = n => Math.round((n + Number.EPSILON) * 100) / 100;
+function retotal(b) {
+  b.sites.forEach(s => { s.sums.forEach(x => { x.amount = cash(x.qty * x.rate); }); s.total = cash(total(s.sums, x => x.amount)); });
+  b.sub = cash(total(b.sites, s => s.total)); b.gst = cash(b.sub * b.gstRate / 100); b.total = cash(b.sub + b.gst);
+}
 function drawBill(b) {
-  const many = b.sites.length > 1, L = [].concat.apply([], b.sites.map(s => s.lines));
-  const sums = ['S', 'U'].map(t => { const l = L.filter(x => x.type === t); return [TYPE[t], total(l, x => x.days), total(l, x => x.amount), total(l, x => x.ot)]; });
+  const list = b.sites.filter(s => s.lines.length), many = list.length > 1, none = b.sites.filter(s => !s.lines.length);
+  const unit = k => k.length > 1 ? ' घंटे' : '';
   $('#bill').innerHTML = '<h2>' + esc(b.company || 'लेबर बिल') + '</h2><p>' + [b.address, b.gstin && 'GSTIN ' + b.gstin].filter(Boolean).map(esc).join('<br>') + '</p><p>' + (b.no ? 'बिल नंबर ' + esc(b.no) + ', ' + dmy(b.date) + '<br>' : '') + dmy(b.from) + ' से ' + dmy(b.to) + ' तक</p>' +
-    b.sites.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3>' + (s.lines.length ? '<table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे<th>रेट<th>रकम</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + '<br><span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot + '<td>' + rs(l.rate) + '<td>' + rs(l.amount)).join('') + '</tbody>' + (many ? '<tfoot><tr><td>साइट का कुल<td><td><td><td>' + rs(s.total) + '</tfoot>' : '') + '</table>' : '<p>इन तारीखों में हाज़िरी नहीं है।</p>') + (s.lines.some(l => !l.rate) ? '<p class="err">इस साइट का रेट सेटिंग में नहीं भरा है।</p>' : '')).join('') +
-    '<h3>कुल हिसाब</h3><table><tbody>' + sums.map(x => '<tr><td>' + x[0] + '<td>' + x[1] + ' हाज़िरी' + (x[3] ? '<br>' + x[3] + ' घंटे OT' : '') + '<td>' + rs(x[2])).join('') + (b.gstRate ? '<tr><td>GST<td>' + b.gstRate + '%<td>' + rs(b.gst) : '') + '<tr class="total"><td>कुल बिल<td><td>' + rs(b.total) + '</tbody></table>' +
+    list.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3><table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + ' <span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot).join('') + '</tbody></table>' +
+      '<div class="scroll"><table class="rates" data-s="' + s.id + '"><thead><tr><th>हिसाब<th>कुल<th>रेट ₹<th>रकम</thead><tbody>' + s.sums.map(x => '<tr><td>' + x.name + '<td>' + x.qty + unit(x.key) + '<td>' + (b.no ? rs(x.rate) : '<input inputmode="decimal" data-k="' + x.key + '" aria-label="' + x.name + ' का रेट" value="' + (x.rate || '') + '">') + '<td data-a="' + x.key + '">').join('') + '</tbody><tfoot><tr class="total"><td>साइट का कुल<td><td><td data-a="T"></tfoot></table></div>').join('') +
+    (none.length ? '<p class="soft">इन तारीखों में हाज़िरी नहीं है: ' + none.map(s => esc(s.name)).join(', ') + '</p>' : '') +
+    (many || b.gstRate ? '<h3>' + (many ? 'सब साइट का कुल' : 'कुल बिल') + '</h3><table id="grand"><tbody>' + (many ? ['S', 'U', 'SO', 'UO'].map((k, i) => '<tr><td>' + list[0].sums[i].name + '<td>' + total(list, s => s.sums[i].qty) + unit(k) + '<td data-g="' + i + '">').join('') : '') + (b.gstRate ? '<tr><td>GST<td>' + b.gstRate + '%<td data-g="gst">' : '') + '<tr class="total"><td>कुल बिल<td><td data-g="T"></tbody></table>' : '') +
     (b.overlap && b.overlap.length ? '<p class="err noprint">ध्यान दें: इन तारीखों का बिल पहले भी सेव है: ' + b.overlap.map(esc).join(', ') + '</p>' : '') +
     '<div class="noprint"><p class="row">' + (window.DEMO ? '' : '<button id="pr">प्रिंट / PDF</button>') + '<button id="bx">कंपनी की Excel</button></p>' + (b.no ? '' : '<form id="sf" class="row" style="display:flex"><label>बिल नंबर<input id="bn" required></label><button class="go">बिल सेव करें</button></form>') + '</div>';
-  if ($('#pr')) $('#pr').onclick = () => window.print();
+  const paintBill = () => {
+    if (!b.no) retotal(b);
+    list.forEach(s => { const t = $('#bill').querySelector('.rates[data-s="' + s.id + '"]'); s.sums.forEach(x => { t.querySelector('[data-a="' + x.key + '"]').textContent = rs(x.amount); }); t.querySelector('[data-a=T]').textContent = rs(s.total); });
+    $('#bill').querySelectorAll('[data-g]').forEach(c => { const g = c.dataset.g; c.textContent = rs(g === 'T' ? b.total : g === 'gst' ? b.gst : total(list, s => s.sums[g].amount)); });
+  };
+  paintBill();
+  $('#bill').querySelectorAll('.rates').forEach(t => {
+    const s = list.find(x => x.id === t.dataset.s), at = k => s.sums.find(x => x.key === k);
+    t.oninput = e => {
+      const k = e.target.dataset.k, v = e.target.value.trim(), n = Number(v), ok = v === '' || n >= 0 && isFinite(n);
+      e.target.setAttribute('aria-invalid', String(!ok)); if (!ok) return;
+      if (k.length > 1) s.own[k] = v !== '';
+      at(k).rate = n || 0;
+      ['S', 'U'].forEach(d => { const o = d + 'O'; if (!s.own[o]) { at(o).rate = cash(at(d).rate / S.dayHours); const el = t.querySelector('[data-k=' + o + ']'); if (el !== e.target) el.value = at(o).rate || ''; } });
+      paintBill();
+    };
+    t.onchange = () => {
+      const q = { S: at('S').rate, U: at('U').rate, SO: s.own.SO ? at('SO').rate : '', UO: s.own.UO ? at('UO').rate : '' };
+      rateJob = rateJob.catch(() => { }).then(() => call('saveRates', { id: s.id, rates: q })).then(() => { const x = S.sites.find(y => y.id === s.id); x.skilled = String(q.S); x.unskilled = String(q.U); x.skilledOt = String(q.SO); x.unskilledOt = String(q.UO); });
+      rateJob.catch(x => say('रेट सेव नहीं हुआ: ' + x.message));
+    };
+  });
+  if ($('#pr')) $('#pr').onclick = () => window.NATIVE ? Native.print() : window.print();
   $('#bx').onclick = e => run(e.target, () => billBook(b));
-  if ($('#sf')) $('#sf').onsubmit = e => { e.preventDefault(); run($('#sf button'), async () => { await call('saveBill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id), total: b.total, no: $('#bn').value }); say('बिल सेव हो गया'); const l = await oldBills(), x = l && l.find(q => q.no === $('#bn').value.trim()); if (x) drawBill(x.data); }); };
+  if ($('#sf')) $('#sf').onsubmit = e => { e.preventDefault(); run($('#sf button'), async () => { await rateJob; await call('saveBill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id), total: b.total, no: $('#bn').value }); say('बिल सेव हो गया'); const l = await oldBills(), x = l && l.find(q => q.no === $('#bn').value.trim()); if (x) drawBill(x.data); }); };
   $('#bill').scrollIntoView();
 }
 async function oldBills() {
@@ -411,6 +448,7 @@ function mpSheet(b, types) {
   R.push([c('S.No', 2), c('DATE', 2), c('WORKING HOURS', 2)].concat(blank(3, 2), c('LABOUR DETAILS', 2), blank(6, 2), c('Working HRS', 4), c('OT Hrs', 4), c('Remarks', 2)));
   R.push([c('', 2), c('', 2), c('Start time', 2), c('Close Time', 2), c('Lunch hr', 4), c('Total Hrs', 4)].concat(MPC.map(k => c(EN[k], 3)), c('TOTAL SKILLED', 3), c('TOTAL UN SKILLED', 3), c('', 4), c('', 4), c('', 2)));
   M.push('A2:A3', 'B2:B3', 'C2:F2', 'G2:M2', 'N2:N3', 'O2:O3', 'P2:P3'); H[3] = 80;
+  let all = 0;
   const sums = [], foot = (label, qty, unit, rate, amount, s) => {
     const i = R.length + 1;
     R.push([c(label, s || 9)].concat(blank(5, s || 9), qty, blank(2, qty.s), c(unit, s || 9), c('', s || 9), rate, c('', rate.s), amount, blank(2, amount.s)));
@@ -418,6 +456,7 @@ function mpSheet(b, types) {
   };
   const colOf = i => 'GHIJK'[i], sumOf = t => i => MPC.map((k, x) => types[k] === t ? colOf(x) + i : '').filter(Boolean).join('+') || '0';
   b.sites.filter(s => s.rows.length).forEach(s => {
+    const own = {}; (s.sums || []).forEach(x => { own[x.key] = x.rate; });
     band('Location: ' + s.name);
     const list = mpRows(s), a = R.length + 1, z = R.length + list.length;
     const count = (x, t) => total(MPC.filter(k => types[k] === t), k => x.n[k] || 0);
@@ -432,16 +471,16 @@ function mpSheet(b, types) {
     const days = t => total(list, x => count(x, t) * x.work / x.hrs), ot = t => total(list, x => count(x, t) * x.ot);
     R.push([]);
     foot('DESCRIPTION', c('TOTAL', 2), 'UNIT', c('RATE', 2), c('AMOUNT', 2), 2);
-    const f = R.length + 1;
-    [['TOTAL SKILLED', days('S'), 'DAYS', same && sp('L', 'N') + '/' + h], ['TOTAL UNSKILLED', days('U'), 'DAYS', same && sp('M', 'N') + '/' + h], ['SKILLED OT', ot('S'), 'HRS', sp('L', 'O')], ['UNSKILLED OT', ot('U'), 'HRS', sp('M', 'O')]]
-      .forEach(x => { const i = R.length + 1; foot(x[0], c(x[1], 10, x[3] || ''), x[2], c('', 11), c(0, 10, 'ROUND(G' + i + '*L' + i + ',2)')); });
-    sums.push('N' + (R.length + 1));
-    foot('TOTAL AMOUNT', c('', 10), '', c('', 10), c(0, 10, 'SUM(N' + f + ':N' + R.length + ')'));
+    const f = R.length + 1; let site = 0;
+    [['TOTAL SKILLED', days('S'), 'DAYS', same && sp('L', 'N') + '/' + h, 'S'], ['TOTAL UNSKILLED', days('U'), 'DAYS', same && sp('M', 'N') + '/' + h, 'U'], ['SKILLED OT', ot('S'), 'HRS', sp('L', 'O'), 'SO'], ['UNSKILLED OT', ot('U'), 'HRS', sp('M', 'O'), 'UO']]
+      .forEach(x => { const i = R.length + 1, m = cash(x[1] * (own[x[4]] || 0)); site += m; foot(x[0], c(x[1], 10, x[3] || ''), x[2], c(own[x[4]] || '', 11), c(m, 10, 'ROUND(G' + i + '*L' + i + ',2)')); });
+    sums.push('N' + (R.length + 1)); all += cash(site);
+    foot('TOTAL AMOUNT', c('', 10), '', c('', 10), c(cash(site), 10, 'SUM(N' + f + ':N' + R.length + ')'));
   });
-  const last = (label, f) => { foot(label, c('', 10), '', c('', 10), c(0, 10, f)); return 'N' + R.length; };
+  const last = (label, f, v) => { foot(label, c('', 10), '', c('', 10), c(cash(v), 10, f)); return 'N' + R.length; };
   let sub = sums[0];
-  if (sums.length > 1) { R.push([]); sub = last('ALL LOCATIONS TOTAL', sums.join('+')); }
-  if (b.gstRate && sub) { const g = last('GST ' + b.gstRate + '%', 'ROUND(' + sub + '*' + b.gstRate + '/100,2)'); last('GRAND TOTAL', sub + '+' + g); }
+  if (sums.length > 1) { R.push([]); sub = last('ALL LOCATIONS TOTAL', sums.join('+'), all); }
+  if (b.gstRate && sub) { const g = last('GST ' + b.gstRate + '%', 'ROUND(' + sub + '*' + b.gstRate + '/100,2)', all * b.gstRate / 100); last('GRAND TOTAL', sub + '+' + g, all + cash(all * b.gstRate / 100)); }
   return { name: 'MP', rows: R, merges: M, heights: H, widths: [6, 12, 11, 12, 9, 10, 8, 8, 8, 8, 8, 10, 10, 10, 8, 24] };
 }
 async function billBook(b) {
@@ -459,7 +498,7 @@ async function billBook(b) {
     const sum = label => ['TOTAL', '', label].concat(days.concat('').map((d, i) => total(rows.filter(r => r[2] === label), r => Number(r[i + 3]) || 0)));
     return rows.length ? { name: EN[k].toUpperCase(), rows: [['Location', 'Name', ''].concat(days.map(d => dmy(d).slice(0, 5)), 'Total').map(x => c(x, 2))].concat(rows, [sum('Present'), sum('OT Hrs')]) } : null;
   }).filter(Boolean);
-  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', [mpSheet(Object.assign({}, full, { company: b.company }), types)].concat(sheets));
+  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', [mpSheet(Object.assign({}, full, { company: b.company, sites: full.sites.map(s => Object.assign({}, s, { sums: (b.sites.find(x => x.id === s.id) || s).sums })) }), types)].concat(sheets));
   if (changed) say('ध्यान दें: बिल सेव होने के बाद हाज़िरी बदली है, इसलिए Excel की गिनती सेव किए बिल से अलग होगी।');
 }
 
@@ -468,7 +507,7 @@ function setView() {
   const o = owner(), w = S.workers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1));
   main.innerHTML = (o ? '<div class="who"><h2>साइट</h2><button data-new="site">साइट जोड़ें</button></div><ul class="list">' + S.sites.map(s => '<li class="who"><button class="link" data-site="' + s.id + '">' + esc(s.name) + (s.active === '1' ? '' : ' (बंद)') + '</button><span>' + rs(s.skilled) + ' / ' + rs(s.unskilled) + (s.lat === '' ? ', लोकेशन नहीं' : '') + '</span></li>').join('') + '</ul>' : '') +
     '<div class="who"><h2>लेबर</h2><button data-new="worker">लेबर जोड़ें</button></div>' + (w.length > 8 ? '<input id="q" placeholder="नाम खोजें" aria-label="नाम खोजें">' : '') + '<ul class="list" id="wk">' + w.map(x => '<li class="who"><button class="link" data-worker="' + x.id + '">' + esc(x.name) + (x.active === '1' ? '' : ' (बंद)') + '</button><span>' + CAT[x.cat] + ', ' + esc(siteName(x.site)) + ', ' + rs(x.wage) + '</span></li>').join('') + '</ul>' +
-    (o ? '<div class="who"><h2>ऐप चलाने वाले</h2><button data-new="user">सुपरवाइज़र जोड़ें</button></div><ul class="list">' + S.users.map(u => '<li class="who"><button class="link" data-user="' + u.id + '">' + esc(u.name) + (u.active === '1' ? '' : ' (बंद)') + '</button><span>' + (u.role === 'owner' ? 'मालिक' : esc(u.sites.split(',').map(siteName).filter(Boolean).join(', ') || 'कोई साइट नहीं')) + '</span></li>').join('') + '</ul><h2>कंपनी और बिल</h2><button data-new="company">कंपनी, GST और नियम बदलें</button>' : '');
+    (o && !window.LOCAL ? '<div class="who"><h2>ऐप चलाने वाले</h2><button data-new="user">सुपरवाइज़र जोड़ें</button></div><ul class="list">' + S.users.map(u => '<li class="who"><button class="link" data-user="' + u.id + '">' + esc(u.name) + (u.active === '1' ? '' : ' (बंद)') + '</button><span>' + (u.role === 'owner' ? 'मालिक' : esc(u.sites.split(',').map(siteName).filter(Boolean).join(', ') || 'कोई साइट नहीं')) + '</span></li>').join('') + '</ul>' : '') + (o ? '<h2>कंपनी और बिल</h2><button data-new="company">कंपनी, GST और नियम बदलें</button>' : '') + (window.NATIVE ? NATIVE.settings(o && !S.sites.length) : '');
   main.onclick = e => { if (tab !== 'set') return; const d = e.target.dataset; if (d.new) FORMS[d.new](); ['site', 'worker', 'user'].forEach(k => { if (d[k]) FORMS[k](d[k]); }); };
   if ($('#q')) $('#q').oninput = e => { const q = e.target.value.trim().toLowerCase(); $('#wk').querySelectorAll('li').forEach(li => { li.hidden = li.textContent.toLowerCase().indexOf(q) < 0; }); };
 }
@@ -482,8 +521,8 @@ const num = 'inputmode="decimal"';
 const FORMS = {
   site(id) {
     const s = S.sites.find(x => x.id === id) || { active: '1' };
-    form(id ? 'साइट बदलें' : 'नई साइट', inp('f1', 'साइट का नाम', s.name, 'required') + inp('f2', 'पार्टी / कंपनी, जिसे बिल देना है', s.client) + '<div class="row">' + inp('f3', 'स्किल्ड का बिल रेट ₹', s.skilled, num) + inp('f4', 'अनस्किल्ड का बिल रेट ₹', s.unskilled, num) + '</div>' + inp('f5', 'लोकेशन (Google Maps से कॉपी करें, जैसे 28.6139, 77.2090)', s.lat ? s.lat + ', ' + s.lng : '') + (window.DEMO ? '' : '<button type="button" id="here">मैं अभी साइट पर हूँ, यहीं की लोकेशन लें</button>') + tick('f6', 'साइट चालू है', s.active === '1'), 'saveSite',
-      () => { const t = $('#f5').value.trim(), p = t ? t.split(',') : ['', '']; if (p.length !== 2 || t && (!p[0].trim() || !p[1].trim())) throw new Error('लोकेशन ऐसे लिखें: 28.6139, 77.2090'); return { id: id, name: $('#f1').value, client: $('#f2').value, skilled: $('#f3').value, unskilled: $('#f4').value, lat: p[0].trim(), lng: p[1].trim(), active: $('#f6').checked }; });
+    form(id ? 'साइट बदलें' : 'नई साइट', inp('f1', 'साइट का नाम', s.name, 'required') + inp('f2', 'पार्टी / कंपनी, जिसे बिल देना है', s.client) + '<div class="row">' + inp('f3', 'स्किल्ड का बिल रेट ₹', s.skilled, num) + inp('f4', 'अनस्किल्ड का बिल रेट ₹', s.unskilled, num) + '</div><div class="row">' + inp('f7', 'स्किल्ड OT, 1 घंटे का ₹', s.skilledOt, num + ' placeholder="खाली = अपने आप"') + inp('f8', 'अनस्किल्ड OT, 1 घंटे का ₹', s.unskilledOt, num + ' placeholder="खाली = अपने आप"') + '</div>' + inp('f5', 'लोकेशन (Google Maps से कॉपी करें, जैसे 28.6139, 77.2090)', s.lat ? s.lat + ', ' + s.lng : '') + (window.DEMO ? '' : '<button type="button" id="here">मैं अभी साइट पर हूँ, यहीं की लोकेशन लें</button>') + tick('f6', 'साइट चालू है', s.active === '1'), 'saveSite',
+      () => { const t = $('#f5').value.trim(), p = t ? t.split(',') : ['', '']; if (p.length !== 2 || t && (!p[0].trim() || !p[1].trim())) throw new Error('लोकेशन ऐसे लिखें: 28.6139, 77.2090'); return { id: id, name: $('#f1').value, client: $('#f2').value, skilled: $('#f3').value, unskilled: $('#f4').value, skilledOt: $('#f7').value.trim(), unskilledOt: $('#f8').value.trim(), lat: p[0].trim(), lng: p[1].trim(), active: $('#f6').checked }; });
     if ($('#here')) $('#here').onclick = e => run(e.target, async () => { const l = await where(); if (!l) throw new Error('लोकेशन नहीं मिली। फोन का GPS चालू करें।'); $('#f5').value = l.lat.toFixed(6) + ', ' + l.lng.toFixed(6); });
   },
   worker(id) {
@@ -535,6 +574,11 @@ async function xlsx(name, sheets) {
     dir.push(c, n); size += c.length + n.length; at += 30 + n.length + b.length;
   });
   const blob = new Blob(parts.concat(dir, new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0].concat(le(files.length, 2), le(files.length, 2), le(size, 4), le(at, 4), le(0, 2)))), { type: CT + 'sheet' });
+  if (window.NATIVE) {
+    const u = new Uint8Array(await blob.arrayBuffer()); let t = '';
+    for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    return Native.saveFile(name, btoa(t));
+  }
   if (window.DEMO && window.claude) {
     const d = await window.claude.use('downloads');
     if (!d) throw new Error('डेमो में यहाँ डाउनलोड नहीं चल रहा');
@@ -544,8 +588,15 @@ async function xlsx(name, sheets) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-window.APP = { readReport: readReport, enter(t) { token = t; return start(); } };
-if (window.DEMO) window.DEMO();
+window.APP = {
+  readReport: readReport, say: say, ask: ask, open: open, call: call, close: () => dlg.close(),
+  login: login,
+  enter(t) { token = t; return start(); },
+  /* फोन का बैक बटन: true = ऐप ने संभाल लिया */
+  back() { if (dlg.open) { dlg.close(); return true; } if (S && tab !== 'day') { tab = 'day'; show(); return true; } return false; }
+};
+if (window.BOOT) window.BOOT();
+else if (window.DEMO) window.DEMO();
 else if (token) start().catch(e => { if (token) { main.innerHTML = '<p class="err"></p><button>दोबारा कोशिश करें</button>'; main.firstChild.textContent = e.message; main.lastChild.onclick = () => location.reload(); } });
 else login();
 }

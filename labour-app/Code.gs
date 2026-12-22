@@ -5,7 +5,7 @@
  */
 const TABLES = {
   Users: ['id', 'name', 'role', 'sites', 'salt', 'pin', 'active'],
-  Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active'],
+  Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active', 'skilledOt', 'unskilledOt'],
   Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active'],
   Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at', 'ot', 'hrs'],
   Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted'],
@@ -20,7 +20,7 @@ const DEFAULTS = {
   company: '', address: '', gstin: '', gst: '0', editDays: '3', dayHours: '8',
   types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
 };
-const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt'];
+const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveRates', 'importAll', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt'];
 
 /* ---------- शुरू करना ---------- */
 
@@ -42,6 +42,7 @@ function setup() {
 }
 
 function createOwner_(name, pin) {
+  memo_ = {};
   Object.keys(TABLES).forEach(sheet_);
   name = text_(name, 60, 'नाम');
   const same = read_('Users').find(u => lower_(u.name) === lower_(name));
@@ -57,6 +58,7 @@ function nightly_() {
 }
 
 function autoReport() {
+  memo_ = {};
   const t = today_(), month = t.slice(0, 7);
   monthSheets_(month);
   // महीना बदलने के बाद के कुछ दिन पिछला महीना भी ताज़ा रहे, क्योंकि पुरानी एंट्री बदल सकती है
@@ -80,13 +82,15 @@ function monthSheets_(month) {
   report_('लेबर ' + month, L);
 
   const b = ACTIONS.bill(boss, { from: from, to: to, sites: read_('Sites').map(s => s.id) });
-  const B = [[b.company || 'कंपनी बिल'], ['महीना ' + month + ', अपने आप बनी: ' + now_()], [], ['साइट', 'पार्टी', 'काम', 'प्रकार', 'हाज़िरी', 'OT घंटे', 'रेट', 'रकम']];
+  const B = [[b.company || 'कंपनी बिल'], ['महीना ' + month + ', अपने आप बनी: ' + now_()], [], ['साइट', 'पार्टी', 'काम', 'प्रकार', 'हाज़िरी', 'OT घंटे']];
   b.sites.filter(s => s.lines.length).forEach(s => {
-    s.lines.forEach(l => B.push([s.name, s.client, CAT_HI[l.cat], l.type === 'U' ? 'अनस्किल्ड' : 'स्किल्ड', l.days, l.ot, l.rate, l.amount]));
-    B.push([s.name + ' का कुल', '', '', '', '', '', '', s.total], []);
+    s.lines.forEach(l => B.push([s.name, s.client, CAT_HI[l.cat], l.type === 'U' ? 'अनस्किल्ड' : 'स्किल्ड', l.days, l.ot]));
+    B.push(['', '', 'हिसाब', 'कुल', 'रेट', 'रकम']);
+    s.sums.forEach(x => B.push(['', '', x.name, x.qty, x.rate, x.amount]));
+    B.push([s.name + ' का कुल', '', '', '', '', s.total], []);
   });
-  if (b.gstRate) B.push(['GST ' + b.gstRate + '%', '', '', '', '', '', '', b.gst]);
-  B.push(['कुल बिल', '', '', '', '', '', '', b.total]);
+  if (b.gstRate) B.push(['GST ' + b.gstRate + '%', '', '', '', '', b.gst]);
+  B.push(['कुल बिल', '', '', '', '', b.total]);
   report_('कंपनी बिल ' + month, B);
 }
 
@@ -103,10 +107,18 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/* मोबाइल ऐप (APK) यहीं से बात करता है। जाँच वही है जो api() में है। */
+function doPost(e) {
+  let out;
+  try { const q = JSON.parse(e.postData.contents); out = api(q.action, q.token, q.data); } catch (x) { out = { ok: false, error: 'गलत अनुरोध' }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
 /* ---------- ब्राउज़र से आने वाली हर माँग यहीं से गुज़रती है ---------- */
 
 function api(action, token, data) {
   let lock;
+  memo_ = {};
   try {
     data = data || {};
     if (action === 'login') return { ok: true, data: login_(data) };
@@ -233,9 +245,9 @@ const ACTIONS = {
       };
     });
     if (u.role === 'owner') {
-      const types = JSON.parse(settings_().types), by = index_(read_('Sites'));
+      const cfg = settings_(), by = index_(read_('Sites'));
       sites.forEach(s => {
-        s.bill = money_(sum_(att.filter(x => x.site === s.id && x.p !== '' && inRange(x)), x => units_(x) * num_(types[x.cat] === 'U' ? by[s.id].unskilled : by[s.id].skilled)));
+        s.bill = siteBill_(att.filter(x => x.site === s.id && x.p !== '' && inRange(x)), by[s.id], cfg).total;
         s.save = money_(s.bill - s.earned);
       });
     }
@@ -285,21 +297,12 @@ const ACTIONS = {
 
   bill: function (u, d) {
     owner_(u);
-    const from = date_(d.from), to = date_(d.to), s = settings_(), types = JSON.parse(s.types);
+    const from = date_(d.from), to = date_(d.to), s = settings_();
     if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
     const workers = index_(read_('Workers')), att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
     const sites = read_('Sites').filter(x => (d.sites || []).indexOf(x.id) >= 0).map(x => {
-      const mine = att.filter(a => a.site === x.id), days = {}, ot = {}, units = {};
-      mine.forEach(a => {
-        days[a.cat] = (days[a.cat] || 0) + num_(a.p);
-        ot[a.cat] = (ot[a.cat] || 0) + num_(a.ot);
-        units[a.cat] = (units[a.cat] || 0) + units_(a);
-      });
-      const lines = CATS.filter(c => units[c]).map(c => {
-        const rate = num_(types[c] === 'U' ? x.unskilled : x.skilled);
-        return { cat: c, type: types[c], days: days[c], ot: ot[c], units: units[c], rate: rate, amount: money_(units[c] * rate) };
-      });
-      return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: roster_(mine, workers) };
+      const mine = att.filter(a => a.site === x.id), t = siteBill_(mine, x, s);
+      return { id: x.id, name: x.name, client: x.client, lines: t.lines, sums: t.sums, own: t.own, total: t.total, rows: roster_(mine, workers) };
     });
     const sub = money_(sum_(sites, x => x.total)), gst = money_(sub * num_(s.gst) / 100);
     const saved = read_('Bills').filter(b => b.deleted !== '1');
@@ -360,7 +363,29 @@ const ACTIONS = {
   saveSite: function (u, d) {
     owner_(u);
     const old = existing_('Sites', d.id);
-    put_('Sites', [{ id: old ? old.id : id_(), name: text_(d.name, 80, 'साइट का नाम'), client: text_(d.client, 100), lat: coord_(d.lat, 90), lng: coord_(d.lng, 180), skilled: amount_(d.skilled, true), unskilled: amount_(d.unskilled, true), active: d.active ? '1' : '0' }]);
+    put_('Sites', [{ id: old ? old.id : id_(), name: text_(d.name, 80, 'साइट का नाम'), client: text_(d.client, 100), lat: coord_(d.lat, 90), lng: coord_(d.lng, 180), skilled: amount_(d.skilled, true), unskilled: amount_(d.unskilled, true), active: d.active ? '1' : '0', skilledOt: d.skilledOt === '' || d.skilledOt == null ? '' : amount_(d.skilledOt, true), unskilledOt: d.unskilledOt === '' || d.unskilledOt == null ? '' : amount_(d.unskilledOt, true) }]);
+    return ACTIONS.boot(u);
+  },
+
+  /* बिल के पन्ने से सीधे रेट भरना */
+  saveRates: function (u, d) {
+    owner_(u);
+    const x = existing_('Sites', d.id), r = d.rates || {};
+    if (!x) throw new Error('साइट नहीं मिली');
+    const opt = v => v === '' || v == null ? '' : amount_(v, true);
+    x.skilled = amount_(r.S, true); x.unskilled = amount_(r.U, true); x.skilledOt = opt(r.SO); x.unskilledOt = opt(r.UO);
+    put_('Sites', [x]);
+    return true;
+  },
+
+  /* सिर्फ़ फोन पर चला ऐप टीम वाली Sheet में लाना: तभी जब Sheet में अभी कोई साइट या लेबर न हो */
+  importAll: function (u, d) {
+    owner_(u);
+    if (read_('Sites').length || read_('Workers').length) throw new Error('इस Sheet में पहले से डेटा है, इसलिए बैकअप नहीं डाला');
+    const T = d.tables || {}, names = Object.keys(TABLES).filter(n => n !== 'Users');
+    names.forEach(n => { if (T[n] && (!Array.isArray(T[n]) || T[n].some(r => !r || typeof r.id !== 'string' || !r.id))) throw new Error('बैकअप फ़ाइल सही नहीं है'); });
+    if (!Array.isArray(T.Sites)) throw new Error('बैकअप फ़ाइल सही नहीं है');
+    names.forEach(n => put_(n, T[n] || []));
     return ACTIONS.boot(u);
   },
 
@@ -524,6 +549,22 @@ function settings_() {
 /* ओवरटाइम के घंटे ÷ एक हाज़िरी के घंटे = हाज़िरी का हिस्सा */
 function units_(a) { return num_(a.p) + num_(a.ot) / (num_(a.hrs) || 8); }
 function pay1_(a) { return units_(a) * num_(a.wage); }
+/* कंपनी का बिल: स्किल्ड और अनस्किल्ड की हाज़िरी रोज़ के रेट पर, OT घंटे के रेट पर।
+   OT का रेट खाली हो तो रोज़ का रेट ÷ एक हाज़िरी के घंटे। */
+function siteBill_(att, site, cfg) {
+  const types = JSON.parse(cfg.types), h = num_(cfg.dayHours) || 8, cat = group_(att, 'cat');
+  const lines = CATS.filter(c => cat[c]).map(c => ({ cat: c, type: types[c], days: sum_(cat[c], a => num_(a.p)), ot: sum_(cat[c], a => num_(a.ot)) })).filter(l => l.days || l.ot);
+  const q = (t, k) => sum_(lines.filter(l => l.type === t), l => l[k]);
+  const S = num_(site.skilled), U = num_(site.unskilled), own = { SO: site.skilledOt !== '', UO: site.unskilledOt !== '' };
+  const sums = [
+    { key: 'S', name: 'टोटल स्किल्ड', qty: q('S', 'days'), rate: S },
+    { key: 'U', name: 'टोटल अनस्किल्ड', qty: q('U', 'days'), rate: U },
+    { key: 'SO', name: 'स्किल्ड OT', qty: q('S', 'ot'), rate: own.SO ? num_(site.skilledOt) : money_(S / h) },
+    { key: 'UO', name: 'अनस्किल्ड OT', qty: q('U', 'ot'), rate: own.UO ? num_(site.unskilledOt) : money_(U / h) }
+  ];
+  sums.forEach(x => { x.amount = money_(x.qty * x.rate); });
+  return { lines: lines, sums: sums, own: own, total: money_(sum_(sums, x => x.amount)) };
+}
 function roster_(att, workers) {
   const rows = {};
   att.forEach(a => {
@@ -563,7 +604,10 @@ function sheet_(name) {
   }
   return sh;
 }
-function read_(name) {
+/* एक अनुरोध के अंदर वही शीट बार-बार न पढ़ें */
+let memo_ = {};
+function read_(name) { return memo_[name] || (memo_[name] = load_(name)); }
+function load_(name) {
   const sh = sheet_(name), n = sh.getLastRow() - 1, cols = TABLES[name];
   if (n < 1) return [];
   return sh.getRange(2, 1, n, cols.length).getDisplayValues().filter(r => r[0] !== '').map(r => {
@@ -575,6 +619,7 @@ function read_(name) {
 /* पंक्ति id से मिलती है तो बदलती है, नहीं तो नीचे जुड़ती है */
 function put_(name, list) {
   if (!list.length) return;
+  delete memo_[name];
   const sh = sheet_(name), cols = TABLES[name], n = sh.getLastRow() - 1, at = Object.create(null), fresh = [];
   if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach((r, i) => { at[r[0]] = i + 2; });
   list.forEach(o => {
