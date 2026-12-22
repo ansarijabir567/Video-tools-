@@ -4,6 +4,7 @@
 For when a reel is shot as several takes/clips: pick the best piece of each, in any order.
 Per piece:  src (key into "sources"), in/out (seconds in that source),
             speed (>1 = fast-forward, audio muted), reverse (true = play backwards, e.g. a rewind effect),
+            ramp (true: a fast-forward eases in and out instead of a constant speed),
             freeze (seconds: hold the frame at `in` as a still, silent), tempo (speech speed-up with pitch kept,
             e.g. 1.1; default = EDL "tempo", 1.0), look (named colour grade),
             zoom (1.0 = full frame; e.g. 1.1 punch-in), trim (true = cut pauses inside the piece),
@@ -55,6 +56,14 @@ for pi, p in enumerate(edl["pieces"]):
     if p.get("freeze"):     # still frame held for `freeze` seconds
         segs.append({"piece": pi, "src": p["src"], "a": p["in"], "b": p["in"] + p["freeze"], "speed": 1.0, "freeze": True,
                      "look": p.get("look", "none"), "zoom": p.get("zoom", 1.0)}); continue
+    if p.get("ramp") and spd > 1 and not p.get("reverse"):   # speed-ramp: ease in -> fast -> ease out, same total length
+        L = p["out"] - p["in"]; D = L / spd; edge = min(0.3, D / 4); se = max(1.3, min(spd, spd / 3))
+        le = edge * se; mid = L - 2 * le
+        if mid > 0 and D - 2 * edge > 0.1:
+            for a, b, v in ((p["in"], p["in"] + le, se), (p["in"] + le, p["out"] - le, mid / (D - 2 * edge)), (p["out"] - le, p["out"], se)):
+                segs.append({"piece": pi, "src": p["src"], "a": a, "b": b, "speed": v, "tempo": 1.0, "look": p.get("look", "none"),
+                             "zoom": p.get("zoom", 1.0), "reverse": False})
+            continue
     parts = speech_regions(s["path"], p["in"], p["out"], s.get("gain_db", 0)) if p.get("trim") and spd == 1 else [[p["in"], p["out"]]]
     for k, (a, b) in enumerate(parts):
         z = p.get("zoom", 1.0) * (edl.get("subcut_zoom", 1.08) if (len(parts) > 1 and k % 2) else 1.0)

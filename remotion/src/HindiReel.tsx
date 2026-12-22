@@ -24,6 +24,8 @@ export type ReelProps = {
   sfx?: {whoosh?: string; pop?: string; shutter?: string};
   shutterAt?: number;
   voice?: string;           // levelled voice track; if set, the video's own audio is muted
+  musicDips?: {at: number; dur: number}[]; // music drops out briefly (e.g. right before a punchline)
+  progressBar?: boolean;    // thin progress line at the very top
   musicDucked?: boolean;    // music file already has smooth ducking baked in -> play at constant volume
   captionFont?: string;
   captionTop?: number;      // caption box (px from top / bottom); default = lower third, above app UI
@@ -158,7 +160,14 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         </Sequence>
       ))}
       {p.voice ? <Audio src={staticFile(p.voice)} /> : null}
-      {p.music ? <Audio src={staticFile(p.music)} volume={p.musicDucked ? (p.musicVolume ?? 1) : musicVolume} /> : null}
+      {p.music ? <Audio src={staticFile(p.music)} volume={(fr: number) => {
+        const t = fr / fps; let k = 1;
+        for (const d of p.musicDips ?? []) k = Math.min(k, interpolate(t, [d.at - 0.06, d.at, d.at + d.dur, d.at + d.dur + 0.12], [1, 0.08, 0.08, 1],
+          {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+        return (p.musicDucked ? (p.musicVolume ?? 1) : musicVolume(fr)) * k;
+      }} /> : null}
+      {p.progressBar ? <div style={{position: 'absolute', top: 0, left: 0, height: 7, width: `${(now / p.duration) * 100}%`,
+        background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 8px rgba(0,0,0,.4)'}} /> : null}
 
       {p.sfx?.whoosh && p.transitions.map((t) => (
         <Sequence key={`w${t}`} from={f(t + p.xfade / 2 - 0.27)} durationInFrames={f(0.6)}>

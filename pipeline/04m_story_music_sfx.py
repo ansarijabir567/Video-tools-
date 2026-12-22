@@ -16,6 +16,7 @@ ap.add_argument("--switch", type=float, required=True, help="where the serious p
 ap.add_argument("--gap", type=float, default=0.6, help="silence before the serious part (s)")
 ap.add_argument("--lift", type=float, default=None, help="where the serious part lifts for the CTA (s)")
 ap.add_argument("--seed", type=int, default=11)
+ap.add_argument("--groove", action="store_true", help="soft lo-fi groove under the serious part (brushed hats, rim, warm bass, vinyl)")
 a = ap.parse_args()
 SR = 48000; rng = np.random.default_rng(a.seed); os.makedirs(a.out, exist_ok=True)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
@@ -77,7 +78,24 @@ while t_bar < a.duration:
         for k in (0, 2):
             nk = int(0.35 * SR); tk = np.arange(nk) / SR
             add(np.sin(2 * np.pi * (45 * tk + 50 * (1 - np.exp(-tk * 25)) / 25)) * env(nk, 0.002, 0.15), t_bar + k * beat, gain=0.35)
+    if a.groove:   # brushed 8th hats, rim on 2 and 4, warm sub following the chord
+        for k in range(8):
+            nh = int(0.09 * SR); th = np.arange(nh) / SR
+            h = rng.standard_normal(nh); h = h - lowpass(h, 6000); h = lowpass(h, 11000)
+            add(h * env(nh, 0.001, 0.025 if k % 2 else 0.04), t_bar + k * beat / 2 + (0.012 if k % 2 else 0), pan=0.35, gain=0.045 if k % 2 else 0.06)
+        for k in (1, 3):
+            nr = int(0.12 * SR); tr = np.arange(nr) / SR
+            r = np.sin(2 * np.pi * 1700 * tr) * 0.4 + lowpass(rng.standard_normal(nr), 3500)
+            add(r * env(nr, 0.001, 0.03), t_bar + k * beat, pan=-0.2, gain=0.05)
+        for k, m in enumerate((ch[0] - 12, ch[0] - 12, ch[2] - 24, ch[0] - 12)):
+            nb2 = int(beat * 0.9 * SR); tb2 = np.arange(nb2) / SR
+            add(lowpass(np.tanh(1.5 * np.sin(2 * np.pi * hz(m) * tb2)), 400) * env(nb2, 0.01, 0.5), t_bar + k * beat, gain=0.12)
     t_bar += bar; b += 1
+if a.groove:   # faint vinyl crackle over the whole serious part
+    nv = N - int(a.switch * SR); v = np.zeros(nv)
+    idx = rng.integers(0, nv, size=int(nv / SR * 18)); v[idx] = rng.standard_normal(len(idx)) * 0.6
+    v = lowpass(v, 5000) + lowpass(rng.standard_normal(nv), 1500) * 0.015
+    add(v, a.switch, gain=0.05)
 ser = np.vstack([L, R]); s0 = int(a.switch * SR)
 fi = int(1.2 * SR); ser[:, s0:s0 + fi] *= np.linspace(0, 1, fi)
 ser /= (np.max(np.abs(ser)) + 1e-9)
