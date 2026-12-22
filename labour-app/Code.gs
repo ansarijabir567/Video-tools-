@@ -11,19 +11,21 @@ const TABLES = {
   Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted'],
   Visits: ['id', 'date', 'site', 'lat', 'lng', 'dist', 'by', 'at'],
   Bills: ['id', 'no', 'date', 'from', 'to', 'sites', 'total', 'data', 'deleted'],
+  Receipts: ['id', 'bill', 'date', 'amount', 'note', 'by', 'at', 'deleted'],
   Settings: ['id', 'value']
 };
 const CATS = ['helper', 'mason', 'fitter', 'carpenter', 'supervisor'];
+const CAT_HI = { helper: 'हेल्पर', mason: 'मेसन', fitter: 'फिटर', carpenter: 'कारपेंटर', supervisor: 'सुपरवाइज़र' };
 const DEFAULTS = {
   company: '', address: '', gstin: '', gst: '0', editDays: '3', dayHours: '8',
   types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
 };
-const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill'];
+const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill', 'addReceipt', 'deleteReceipt'];
 
 /* ---------- शुरू करना ---------- */
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('लेबर ऐप').addItem('पहली बार सेटअप / मालिक का PIN बदलें', 'setup').addToUi();
+  SpreadsheetApp.getUi().createMenu('लेबर ऐप').addItem('पहली बार सेटअप / मालिक का PIN बदलें', 'setup').addItem('इस महीने की शीट अभी बनाएँ', 'autoReport').addToUi();
 }
 
 function setup() {
@@ -34,6 +36,7 @@ function setup() {
   if (p.getSelectedButton() !== ui.Button.OK) return;
   try {
     createOwner_(n.getResponseText(), p.getResponseText());
+    nightly_();
     ui.alert('सेटअप पूरा हुआ। अब Deploy करके ऐप का लिंक खोलें।');
   } catch (e) { ui.alert(e.message); }
 }
@@ -44,6 +47,55 @@ function createOwner_(name, pin) {
   const same = read_('Users').find(u => lower_(u.name) === lower_(name));
   if (same && same.role !== 'owner') throw new Error('यह नाम एक सुपरवाइज़र का है। दूसरा नाम लिखें।');
   put_('Users', [Object.assign({ id: same ? same.id : id_(), name: name, role: 'owner', sites: '', active: '1' }, pinFields_(pin))]);
+}
+
+/* ---------- हर रात अपने आप: महीने की लेबर शीट और कंपनी बिल शीट ---------- */
+
+function nightly_() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'autoReport').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('autoReport').timeBased().inTimezone('Asia/Kolkata').everyDays(1).atHour(22).create();
+}
+
+function autoReport() {
+  const t = today_(), month = t.slice(0, 7);
+  monthSheets_(month);
+  // महीना बदलने के बाद के कुछ दिन पिछला महीना भी ताज़ा रहे, क्योंकि पुरानी एंट्री बदल सकती है
+  if (Number(t.slice(8)) <= 7) monthSheets_(addDays_(month + '-01', -1).slice(0, 7));
+}
+
+function monthSheets_(month) {
+  const boss = { role: 'owner', sites: '', name: '' }, from = month + '-01', to = monthEnd_(month), q = { from: from, to: to };
+  const reg = ACTIONS.register(boss, q), led = ACTIONS.ledger(boss, q), days = reg.days;
+  const L = [['लेबर हाज़िरी और हिसाब, ' + month], ['अपने आप बनी: ' + now_() + '। यहाँ कुछ न बदलें, अगली बार मिट जाएगा।'], []];
+  reg.sites.forEach(s => {
+    L.push([s.name], ['नाम', 'काम', ''].concat(days.map(d => Number(d.slice(8))), ['कुल', 'कमाई']));
+    s.rows.forEach(r => {
+      L.push([r.name, CAT_HI[r.cat], 'हाज़िरी'].concat(days.map(d => r.marks[d] === undefined ? '' : r.marks[d] === 0 ? 'A' : r.marks[d]), [r.total, r.earned]));
+      L.push(['', '', 'OT घंटे'].concat(days.map(d => r.ot[d] || ''), [r.otTotal]));
+    });
+    L.push(['साइट का कुल', '', ''].concat(days.map(() => ''), [sum_(s.rows, r => r.total), money_(sum_(s.rows, r => r.earned))]), []);
+  });
+  L.push(['हर लेबर का हिसाब'], ['नाम', 'काम', '', 'हाज़िरी', 'OT घंटे', 'पिछला', 'कमाई', 'लिया', 'बाकी', 'टूट']);
+  led.rows.forEach(r => L.push([r.name, CAT_HI[r.cat], '', r.days, r.ot, r.prev, r.earned, r.paid, Math.max(r.bal, 0), Math.max(-r.bal, 0)]));
+  report_('लेबर ' + month, L);
+
+  const b = ACTIONS.bill(boss, { from: from, to: to, sites: read_('Sites').map(s => s.id) });
+  const B = [[b.company || 'कंपनी बिल'], ['महीना ' + month + ', अपने आप बनी: ' + now_()], [], ['साइट', 'पार्टी', 'काम', 'प्रकार', 'हाज़िरी', 'OT घंटे', 'रेट', 'रकम']];
+  b.sites.filter(s => s.lines.length).forEach(s => {
+    s.lines.forEach(l => B.push([s.name, s.client, CAT_HI[l.cat], l.type === 'U' ? 'अनस्किल्ड' : 'स्किल्ड', l.days, l.ot, l.rate, l.amount]));
+    B.push([s.name + ' का कुल', '', '', '', '', '', '', s.total], []);
+  });
+  if (b.gstRate) B.push(['GST ' + b.gstRate + '%', '', '', '', '', '', '', b.gst]);
+  B.push(['कुल बिल', '', '', '', '', '', '', b.total]);
+  report_('कंपनी बिल ' + month, B);
+}
+
+function report_(name, rows) {
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name) || ss.insertSheet(name), w = Math.max.apply(null, rows.map(r => r.length));
+  if (w > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  if (rows.length > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), rows.length - sh.getMaxRows());
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, w).setValues(rows.map(r => r.concat(Array(w - r.length).fill('')).map(v => typeof v === 'number' ? v : /^[=+\-@'\d]/.test(v) ? "'" + v : v)));
 }
 
 function doGet() {
@@ -180,7 +232,23 @@ const ACTIONS = {
         due: money_(sum_(l, r => Math.max(r.bal, 0))), short: money_(sum_(l, r => Math.max(-r.bal, 0)))
       };
     });
+    if (u.role === 'owner') {
+      const types = JSON.parse(settings_().types), by = index_(read_('Sites'));
+      sites.forEach(s => {
+        s.bill = money_(sum_(att.filter(x => x.site === s.id && x.p !== '' && inRange(x)), x => units_(x) * num_(types[x.cat] === 'U' ? by[s.id].unskilled : by[s.id].skilled)));
+        s.save = money_(s.bill - s.earned);
+      });
+    }
     return { rows: rows, sites: sites };
+  },
+
+  /* रोज़ की हाज़िरी का रजिस्टर, साइट के हिसाब से, लेबर के अपने रेट पर */
+  register: function (u, d) {
+    const from = date_(d.from), to = date_(d.to), days = [], workers = index_(read_('Workers'));
+    if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
+    for (let x = from; x <= to; x = addDays_(x, 1)) days.push(x);
+    const att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
+    return { days: days, sites: sitesOf_(u).map(s => ({ id: s.id, name: s.name, rows: roster_(att.filter(a => a.site === s.id), workers) })).filter(s => s.rows.length) };
   },
 
   /* एक लेबर का कार्ड, रोज़ का हिसाब */
@@ -221,12 +289,8 @@ const ACTIONS = {
     if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
     const workers = index_(read_('Workers')), att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
     const sites = read_('Sites').filter(x => (d.sites || []).indexOf(x.id) >= 0).map(x => {
-      const rows = {}, days = {}, ot = {}, units = {};
-      att.filter(a => a.site === x.id).forEach(a => {
-        const k = a.worker + '|' + a.cat;
-        const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, ot: {}, total: 0, otTotal: 0 });
-        r.marks[a.date] = num_(a.p); r.total += num_(a.p);
-        if (num_(a.ot)) { r.ot[a.date] = num_(a.ot); r.otTotal += num_(a.ot); }
+      const mine = att.filter(a => a.site === x.id), days = {}, ot = {}, units = {};
+      mine.forEach(a => {
         days[a.cat] = (days[a.cat] || 0) + num_(a.p);
         ot[a.cat] = (ot[a.cat] || 0) + num_(a.ot);
         units[a.cat] = (units[a.cat] || 0) + units_(a);
@@ -235,7 +299,7 @@ const ACTIONS = {
         const rate = num_(types[c] === 'U' ? x.unskilled : x.skilled);
         return { cat: c, type: types[c], days: days[c], ot: ot[c], rate: rate, amount: money_(units[c] * rate) };
       });
-      return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: Object.keys(rows).map(k => rows[k]).sort((a, b) => a.name < b.name ? -1 : 1) };
+      return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: roster_(mine, workers) };
     });
     const sub = money_(sum_(sites, x => x.total)), gst = money_(sub * num_(s.gst) / 100);
     const saved = read_('Bills').filter(b => b.deleted !== '1');
@@ -248,7 +312,8 @@ const ACTIONS = {
 
   bills: function (u) {
     owner_(u);
-    return read_('Bills').filter(b => b.deleted !== '1').reverse().map(b => ({ id: b.id, no: b.no, date: b.date, from: b.from, to: b.to, total: num_(b.total), data: JSON.parse(b.data) }));
+    const got = group_(read_('Receipts').filter(r => r.deleted !== '1'), 'bill');
+    return read_('Bills').filter(b => b.deleted !== '1').reverse().map(b => ({ got: (got[b.id] || []).map(r => ({ id: r.id, date: r.date, amount: num_(r.amount), note: r.note })), id: b.id, no: b.no, date: b.date, from: b.from, to: b.to, total: num_(b.total), data: JSON.parse(b.data) }));
   },
 
   /* सेव किया बिल बाद में रेट या हाज़िरी बदलने पर भी नहीं बदलता */
@@ -261,6 +326,26 @@ const ACTIONS = {
     delete b.overlap;
     b.no = no; b.date = today_();
     put_('Bills', [{ id: id_(), no: no, date: b.date, from: b.from, to: b.to, sites: b.sites.map(s => s.id).join(','), total: b.total, data: JSON.stringify(b), deleted: '' }]);
+    return true;
+  },
+
+  /* कंपनी से बिल का मिला पैसा */
+  addReceipt: function (u, d) {
+    owner_(u);
+    if (!/^[a-z0-9]{8,40}$/.test(d.id || '')) throw new Error('गलत अनुरोध');
+    const b = existing_('Bills', d.bill), date = date_(d.date);
+    if (!b || b.deleted === '1') throw new Error('बिल नहीं मिला');
+    if (date > today_()) throw new Error('आगे की तारीख नहीं चलेगी');
+    if (index_(read_('Receipts'))[d.id]) return true;
+    put_('Receipts', [{ id: d.id, bill: b.id, date: date, amount: amount_(d.amount), note: text_(d.note, 100), by: u.name, at: now_(), deleted: '' }]);
+    return true;
+  },
+
+  deleteReceipt: function (u, d) {
+    owner_(u);
+    const r = index_(read_('Receipts'))[d.id];
+    if (!r) throw new Error('पेमेंट नहीं मिला');
+    r.deleted = '1'; put_('Receipts', [r]);
     return true;
   },
 
@@ -439,6 +524,21 @@ function settings_() {
 /* ओवरटाइम के घंटे ÷ एक हाज़िरी के घंटे = हाज़िरी का हिस्सा */
 function units_(a) { return num_(a.p) + num_(a.ot) / (num_(a.hrs) || 8); }
 function pay1_(a) { return units_(a) * num_(a.wage); }
+function roster_(att, workers) {
+  const rows = {};
+  att.forEach(a => {
+    const k = a.worker + '|' + a.cat;
+    const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, ot: {}, total: 0, otTotal: 0, earned: 0 });
+    r.marks[a.date] = num_(a.p); r.total += num_(a.p); r.earned += pay1_(a);
+    if (num_(a.ot)) { r.ot[a.date] = num_(a.ot); r.otTotal += num_(a.ot); }
+  });
+  return Object.keys(rows).map(k => { rows[k].earned = money_(rows[k].earned); return rows[k]; })
+    .sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || (a.name < b.name ? -1 : 1));
+}
+function monthEnd_(m) {
+  const p = m.split('-').map(Number);
+  return new Date(Date.UTC(p[0], p[1], 0)).toISOString().slice(0, 10);
+}
 function balances_(att, pay) {
   const o = {};
   att.forEach(a => { o[a.worker] = (o[a.worker] || 0) + pay1_(a); });

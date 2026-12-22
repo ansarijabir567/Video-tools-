@@ -5,6 +5,8 @@ class MemSheet {
   constructor() { this.d = []; this.max = 1000; }
   getLastRow() { return this.d.length; }
   getMaxRows() { return this.max; }
+  getMaxColumns() { return 100; }
+  clearContents() { this.d = []; }
   insertRowsAfter(a, n) { this.max += n; }
   setFrozenRows() {}
   getRange(r, c, nr, nc) {
@@ -13,7 +15,7 @@ class MemSheet {
     return {
       getDisplayValues: () => Array.from({ length: nr }, (q, i) => Array.from({ length: nc }, (z, j) => (s.d[r - 1 + i] || [])[c - 1 + j] || '')),
       setNumberFormat() { return this; },
-      setValues(v) { v.forEach((row, i) => { s.d[r - 1 + i] = row.map(x => String(x).replace(/^'/, '')); }); return this; }
+      setValues(v) { v.forEach((row, i) => { s.d[r - 1 + i] = row.map(x => typeof x === 'number' ? x : String(x).replace(/^'/, '')); }); return this; }
     };
   }
 }

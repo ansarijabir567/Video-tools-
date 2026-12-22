@@ -1,6 +1,6 @@
 // node demo/test.js: Code.gs के हिसाब और अनुमति की जाँच
 const fs = require('fs'), path = require('path'), assert = require('assert'), f = n => fs.readFileSync(path.join(__dirname, n), 'utf8');
-const T = new Function(f('shim.js') + f('../Code.gs') + ';return {api,createOwner_,login_,today_,addDays_,MEM,distance_};')();
+const T = new Function(f('shim.js') + f('../Code.gs') + ';return {api,createOwner_,login_,today_,addDays_,MEM,autoReport,distance_};')();
 const go = (a, t, d) => { const r = T.api(a, t, d); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
 const no = (a, t, d, re) => { const r = T.api(a, t, d); assert(!r.ok, a + ' रुकना चाहिए था'); assert.match(r.error, re); };
 T.createOwner_('Boss', '123456');
@@ -32,7 +32,7 @@ go('saveWorker', o, Object.assign({ wageFrom: t }, w)); assert.equal(go('ledger'
 no('day', s, { date: t, site: B }, /आपके पास नहीं/); no('saveDay', s, { date: t, site: B, rows: [] }, /आपके पास नहीं/);
 no('card', s, { worker: M, from: t, to: t }, /आपकी साइट/); no('bill', s, { from: t, to: t, sites: [A] }, /मालिक/);
 no('saveDay', s, { date: T.addDays_(t, -4), site: A, rows: [] }, /दिन से पुरानी/); no('saveDay', o, { date: T.addDays_(t, 1), site: A, rows: [] }, /आगे की/);
-for (const a of ['saveSite', 'saveUser', 'saveSettings', 'saveBill', 'bills', 'deleteBill']) no(a, s, {}, /मालिक/);
+for (const a of ['saveSite', 'saveUser', 'saveSettings', 'saveBill', 'bills', 'deleteBill', 'addReceipt', 'deleteReceipt']) no(a, s, {}, /मालिक/);
 no('constructor', o, {}, /गलत/); no('boot', 'x.9999999999999.y', {}, /LOGIN/);
 const b = go('boot', s); assert(!('skilled' in b.sites[0]) && !b.settings && !b.users && b.workers.length === 1);
 go('saveWorker', s, Object.assign({}, w, { wage: 9999, opening: 9999 }));
@@ -55,6 +55,18 @@ assert.equal(e1.rows.reduce((q, r) => q + r.earned, 0), e1.sites.reduce((q, r) =
 assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sub - b0, 350); assert.equal(go('day', s, { date: t, site: A }).rows[0].p, '1');
 assert.equal(go('ledger', s, { from: t, to: t }).sites.length, 1);
 no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: '20' }] }, /16 घंटे/); no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: 'x' }] }, /16 घंटे/);
+// बचत = कंपनी का बिल - लेबर की कमाई, और सुपरवाइज़र को नहीं दिखती
+const pr = go('ledger', o, { from: t, to: t }).sites.find(x => x.id === A);
+assert.equal(pr.bill, go('bill', o, { from: t, to: t, sites: [A] }).sub); assert.equal(pr.save, pr.bill - pr.earned);
+const sup = go('ledger', s, { from: t, to: t }).sites[0]; assert(!('bill' in sup) && !('save' in sup));
+assert.deepEqual(go('register', s, { from: t, to: t }).sites.map(x => x.id), [A]);
+const bid = go('bills', o)[0].id; go('addReceipt', o, { id: 'rcpt000001', bill: bid, date: t, amount: 1000 }); assert.equal(go('bills', o)[0].got[0].amount, 1000);
+go('deleteReceipt', o, { id: 'rcpt000001' }); assert.equal(go('bills', o)[0].got.length, 0);
+// रात की शीट ऐप के हिसाब से मेल खाती है, और दो बार चलने पर दोगुनी नहीं होती
+T.autoReport(); T.autoReport();
+const m = t.slice(0, 7), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).toISOString().slice(0, 10), cb = T.MEM['कंपनी बिल ' + m].d;
+assert.equal(cb[cb.length - 1][7], go('bill', o, { from: m + '-01', to: last, sites: [A, B] }).total); assert.equal(cb.filter(r => r[0] === 'कुल बिल').length, 1);
+assert(T.MEM['लेबर ' + m].d.some(r => r[0] === 'H' && r[4] === 4));
 // PIN बदलने पर पुराना लॉगिन बंद, 5 गलत PIN पर ताला
 go('saveUser', o, { id: go('boot', o).users[1].id, name: 'Sup', pin: '333333', role: 'supervisor', sites: [A], active: true }); no('boot', s, {}, /LOGIN/);
 for (let i = 0; i < 5; i++) no('login', '', { name: 'Sup', pin: '0' }, /गलत है/); no('login', '', { name: 'Sup', pin: '333333' }, /15 मिनट/);
