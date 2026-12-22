@@ -362,7 +362,7 @@ function drawBill(b) {
     b.sites.map(s => '<h3>' + esc(s.name) + (s.client ? ', ' + esc(s.client) : '') + '</h3>' + (s.lines.length ? '<table><thead><tr><th>काम<th>हाज़िरी<th>OT घंटे<th>रेट<th>रकम</thead><tbody>' + s.lines.map(l => '<tr><td>' + CAT[l.cat] + '<br><span class="soft">' + TYPE[l.type] + '</span><td>' + l.days + '<td>' + l.ot + '<td>' + rs(l.rate) + '<td>' + rs(l.amount)).join('') + '</tbody>' + (many ? '<tfoot><tr><td>साइट का कुल<td><td><td><td>' + rs(s.total) + '</tfoot>' : '') + '</table>' : '<p>इन तारीखों में हाज़िरी नहीं है।</p>') + (s.lines.some(l => !l.rate) ? '<p class="err">इस साइट का रेट सेटिंग में नहीं भरा है।</p>' : '')).join('') +
     '<h3>कुल हिसाब</h3><table><tbody>' + sums.map(x => '<tr><td>' + x[0] + '<td>' + x[1] + ' हाज़िरी' + (x[3] ? '<br>' + x[3] + ' घंटे OT' : '') + '<td>' + rs(x[2])).join('') + (b.gstRate ? '<tr><td>GST<td>' + b.gstRate + '%<td>' + rs(b.gst) : '') + '<tr class="total"><td>कुल बिल<td><td>' + rs(b.total) + '</tbody></table>' +
     (b.overlap && b.overlap.length ? '<p class="err noprint">ध्यान दें: इन तारीखों का बिल पहले भी सेव है: ' + b.overlap.map(esc).join(', ') + '</p>' : '') +
-    '<div class="noprint"><p class="row">' + (window.DEMO ? '' : '<button id="pr">प्रिंट / PDF</button>') + '<button id="bx">कंपनी की Excel (MP + Abstract)</button></p>' + (b.no ? '' : '<form id="sf" class="row" style="display:flex"><label>बिल नंबर<input id="bn" required></label><button class="go">बिल सेव करें</button></form>') + '</div>';
+    '<div class="noprint"><p class="row">' + (window.DEMO ? '' : '<button id="pr">प्रिंट / PDF</button>') + '<button id="bx">कंपनी की Excel</button></p>' + (b.no ? '' : '<form id="sf" class="row" style="display:flex"><label>बिल नंबर<input id="bn" required></label><button class="go">बिल सेव करें</button></form>') + '</div>';
   if ($('#pr')) $('#pr').onclick = () => window.print();
   $('#bx').onclick = e => run(e.target, () => billBook(b));
   if ($('#sf')) $('#sf').onsubmit = e => { e.preventDefault(); run($('#sf button'), async () => { await call('saveBill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id), total: b.total, no: $('#bn').value }); say('बिल सेव हो गया'); const l = await oldBills(), x = l && l.find(q => q.no === $('#bn').value.trim()); if (x) drawBill(x.data); }); };
@@ -387,7 +387,7 @@ function receipts(b, left) {
   dlg.querySelectorAll('[data-r]').forEach(x => { x.onclick = () => ask(x.textContent + '?', async () => { await call('deleteReceipt', { id: x.dataset.r }); await again(); }); });
   $('#bd').onclick = () => ask('बिल ' + b.no + ' हटाएँ?', async () => { await call('deleteBill', { id: b.id }); dlg.close(); $('#bill').innerHTML = ''; await oldBills(); });
 }
-/* कंपनी को जाने वाली Excel: MP (रोज़ की गिनती), Abstract (रकम), फिर हर काम की हाज़िरी */
+/* कंपनी को जाने वाली Excel: MP (रोज़ की गिनती और नीचे रेट भरने का हिसाब), फिर हर काम की हाज़िरी */
 const EN = { mason: 'Mason', carpenter: 'CARPENTER', fitter: 'BARBENDER', supervisor: 'SUP', helper: 'HELPER' }, MPC = Object.keys(EN);
 const START = 8, LUNCH = 1;
 const c = (v, s, f) => ({ v: v, s: s, f: f });
@@ -411,6 +411,11 @@ function mpSheet(b, types) {
   R.push([c('S.No', 2), c('DATE', 2), c('WORKING HOURS', 2)].concat(blank(3, 2), c('LABOUR DETAILS', 2), blank(6, 2), c('Working HRS', 4), c('OT Hrs', 4), c('Remarks', 2)));
   R.push([c('', 2), c('', 2), c('Start time', 2), c('Close Time', 2), c('Lunch hr', 4), c('Total Hrs', 4)].concat(MPC.map(k => c(EN[k], 3)), c('TOTAL SKILLED', 3), c('TOTAL UN SKILLED', 3), c('', 4), c('', 4), c('', 2)));
   M.push('A2:A3', 'B2:B3', 'C2:F2', 'G2:M2', 'N2:N3', 'O2:O3', 'P2:P3'); H[3] = 80;
+  const sums = [], foot = (label, qty, unit, rate, amount, s) => {
+    const i = R.length + 1;
+    R.push([c(label, s || 9)].concat(blank(5, s || 9), qty, blank(2, qty.s), c(unit, s || 9), c('', s || 9), rate, c('', rate.s), amount, blank(2, amount.s)));
+    M.push('A' + i + ':F' + i, 'G' + i + ':I' + i, 'J' + i + ':K' + i, 'L' + i + ':M' + i, 'N' + i + ':P' + i); H[i] = 21;
+  };
   const colOf = i => 'GHIJK'[i], sumOf = t => i => MPC.map((k, x) => types[k] === t ? colOf(x) + i : '').filter(Boolean).join('+') || '0';
   b.sites.filter(s => s.rows.length).forEach(s => {
     band('Location: ' + s.name);
@@ -421,30 +426,23 @@ function mpSheet(b, types) {
       R.push([c(n + 1, 5), c(serial(x.d), 6), c(START / 24, 7), c((START + lunch + hrs) / 24, 7), c(lunch / 24, 8), c(hrs / 24, 8, 'D' + i + '-C' + i + '-E' + i)].concat(MPC.map(k => c(x.n[k] || 0, 5)),
         c(count(x, 'S'), 5, sumOf('S')(i)), c(count(x, 'U'), 5, sumOf('U')(i)), c(x.work, 5), c(x.ot, 5), c('', 5)));
     });
-    const h = list[0].hrs, same = list.every(x => x.hrs === h), hours = t => total(list, x => count(x, t) * (x.work + x.ot)), units = t => total(list, x => count(x, t) * (x.work + x.ot) / x.hrs);
-    const foot = (label, S, U) => { R.push([c(label, 9)].concat(blank(10, 9), S, U, blank(3, 9))); M.push('A' + R.length + ':K' + R.length); };
-    const sp = q => 'SUMPRODUCT(' + q + a + ':' + q + z + ',N' + a + ':N' + z + '+O' + a + ':O' + z + ')';
-    foot('TOTAL MAN HOURS', c(hours('S'), 9, sp('L')), c(hours('U'), 9, sp('M')));
-    const t = R.length;
-    foot('TOTAL MAN DAYS' + (same ? ' (' + h + ' HRS)' : ''), c(units('S'), 10, same ? 'L' + t + '/' + h : ''), c(units('U'), 10, same ? 'M' + t + '/' + h : ''));
+    /* नीचे का हिसाब: रेट का खाना खाली रहता है, रेट भरते ही रकम और कुल अपने आप आते हैं */
+    const h = list[0].hrs, same = list.every(x => x.hrs === h);
+    const sp = (q, k) => 'SUMPRODUCT(' + q + a + ':' + q + z + ',' + k + a + ':' + k + z + ')';
+    const days = t => total(list, x => count(x, t) * x.work / x.hrs), ot = t => total(list, x => count(x, t) * x.ot);
+    R.push([]);
+    foot('DESCRIPTION', c('TOTAL', 2), 'UNIT', c('RATE', 2), c('AMOUNT', 2), 2);
+    const f = R.length + 1;
+    [['TOTAL SKILLED', days('S'), 'DAYS', same && sp('L', 'N') + '/' + h], ['TOTAL UNSKILLED', days('U'), 'DAYS', same && sp('M', 'N') + '/' + h], ['SKILLED OT', ot('S'), 'HRS', sp('L', 'O')], ['UNSKILLED OT', ot('U'), 'HRS', sp('M', 'O')]]
+      .forEach(x => { const i = R.length + 1; foot(x[0], c(x[1], 10, x[3] || ''), x[2], c('', 11), c(0, 10, 'ROUND(G' + i + '*L' + i + ',2)')); });
+    sums.push('N' + (R.length + 1));
+    foot('TOTAL AMOUNT', c('', 10), '', c('', 10), c(0, 10, 'SUM(N' + f + ':N' + R.length + ')'));
   });
+  const last = (label, f) => { foot(label, c('', 10), '', c('', 10), c(0, 10, f)); return 'N' + R.length; };
+  let sub = sums[0];
+  if (sums.length > 1) { R.push([]); sub = last('ALL LOCATIONS TOTAL', sums.join('+')); }
+  if (b.gstRate && sub) { const g = last('GST ' + b.gstRate + '%', 'ROUND(' + sub + '*' + b.gstRate + '/100,2)'); last('GRAND TOTAL', sub + '+' + g); }
   return { name: 'MP', rows: R, merges: M, heights: H, widths: [6, 12, 11, 12, 9, 10, 8, 8, 8, 8, 8, 10, 10, 10, 8, 24] };
-}
-function abstractSheet(b) {
-  const w = 9, R = [[c('S/C. ' + (b.company || ''), 1)].concat(Array.from({ length: w - 1 }, () => c('', 1)))], M = ['A1:I1'];
-  if (b.address) R.push([b.address]);
-  if (b.gstin) R.push(['GSTIN ' + b.gstin]);
-  R.push(['Bill No: ' + (b.no || '')], ['Period: ' + dmy(b.from) + ' to ' + dmy(b.to)], []);
-  R.push(['S.No', 'Location', 'Category', 'Type', 'Days', 'OT Hrs', 'Man days', 'Rate', 'Amount'].map(x => c(x, 2)));
-  const a = R.length + 1; let n = 0;
-  b.sites.forEach(s => s.lines.forEach(l => { const i = R.length + 1; R.push([c(++n, 5), c(s.name, 5), c(EN[l.cat].toUpperCase(), 5), c(l.type === 'U' ? 'UNSKILLED' : 'SKILLED', 5), c(l.days, 5), c(l.ot, 5), c(l.units, 10), c(l.rate, 10), c(l.amount, 10, 'ROUND(G' + i + '*H' + i + ',2)')]); }));
-  const z = R.length, all = [].concat.apply([], b.sites.map(s => s.lines));
-  const foot = (label, u, v, fu, f) => { const i = R.length + 1; R.push([c(label, 9)].concat(Array.from({ length: 5 }, () => c('', 9)), c(u, 10, fu), c('', 10), c(v, 10, f))); M.push('A' + i + ':F' + i); return i; };
-  const by = (t, label) => { const l = all.filter(x => x.type === t), sif = q => 'SUMIF(D' + a + ':D' + z + ',"' + label + '",' + q + a + ':' + q + z + ')'; return foot('TOTAL ' + label, total(l, x => x.units), total(l, x => x.amount), sif('G'), sif('I')); };
-  const p = by('S', 'SKILLED'), q = by('U', 'UNSKILLED');
-  const g = b.gstRate ? foot('GST ' + b.gstRate + '%', '', b.gst, '', 'ROUND((I' + p + '+I' + q + ')*' + b.gstRate + '/100,2)') : 0;
-  foot('GRAND TOTAL', '', b.total, '', 'I' + p + '+I' + q + (g ? '+I' + g : ''));
-  return { name: 'Abstract', rows: R, merges: M, widths: [7, 26, 14, 13, 9, 9, 11, 11, 15] };
 }
 async function billBook(b) {
   const full = b.sites.every(s => s.rows) ? b : await call('bill', { from: b.from, to: b.to, sites: b.sites.map(s => s.id) });
@@ -461,8 +459,8 @@ async function billBook(b) {
     const sum = label => ['TOTAL', '', label].concat(days.concat('').map((d, i) => total(rows.filter(r => r[2] === label), r => Number(r[i + 3]) || 0)));
     return rows.length ? { name: EN[k].toUpperCase(), rows: [['Location', 'Name', ''].concat(days.map(d => dmy(d).slice(0, 5)), 'Total').map(x => c(x, 2))].concat(rows, [sum('Present'), sum('OT Hrs')]) } : null;
   }).filter(Boolean);
-  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', [mpSheet(Object.assign({}, full, { company: b.company }), types), abstractSheet(b)].concat(sheets));
-  if (changed) say('ध्यान दें: बिल सेव होने के बाद हाज़िरी बदली है, इसलिए MP शीट और रकम मेल नहीं खाएँगी।');
+  await xlsx('bill-' + (b.no || b.from).replace(/[^\w-]+/g, '-') + '.xlsx', [mpSheet(Object.assign({}, full, { company: b.company }), types)].concat(sheets));
+  if (changed) say('ध्यान दें: बिल सेव होने के बाद हाज़िरी बदली है, इसलिए Excel की गिनती सेव किए बिल से अलग होगी।');
 }
 
 /* सेटिंग */
@@ -508,9 +506,9 @@ const FORMS = {
 };
 
 /* Excel फ़ाइल: बिना दबाई ZIP */
-/* 1 पीली पट्टी, 2 नीला शीर्षक, 3 खड़ा शीर्षक, 4 हल्का शीर्षक, 5 सेल, 6 तारीख, 7 समय, 8 घंटे, 9 कुल, 10 रकम */
-const STYLES = '<styleSheet xmlns="NS"><numFmts count="3"><numFmt numFmtId="164" formatCode="d\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm\\ AM/PM"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + ['FFF2D92B', 'FF9BC2E6', 'FFEDEDED'].map(x => '<fill><patternFill patternType="solid"><fgColor rgb="' + x + '"/></patternFill></fill>').join('') + '</fills><borders count="2"><border/><border>' + ['left', 'right', 'top', 'bottom'].map(x => '<' + x + ' style="thin"><color auto="1"/></' + x + '>').join('') + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="11"><xf/>' +
-  [[0, 2, 2], [0, 1, 3], [0, 1, 3, 90], [0, 1, 4], [0, 0, 0], [164, 0, 0], [165, 0, 0], [166, 0, 0], [0, 1, 0], [4, 0, 0]].map(x => '<xf numFmtId="' + x[0] + '" fontId="' + x[1] + '" fillId="' + x[2] + '" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"' + (x[3] ? ' textRotation="90"' : '') + '/></xf>').join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+/* 1 पीली पट्टी, 2 नीला शीर्षक, 3 खड़ा शीर्षक, 4 हल्का शीर्षक, 5 सेल, 6 तारीख, 7 समय, 8 घंटे, 9 कुल, 10 रकम, 11 रेट भरने का खाना */
+const STYLES = '<styleSheet xmlns="NS"><numFmts count="3"><numFmt numFmtId="164" formatCode="d\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm\\ AM/PM"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + ['FFF2D92B', 'FF9BC2E6', 'FFEDEDED', 'FFFFF9D6'].map(x => '<fill><patternFill patternType="solid"><fgColor rgb="' + x + '"/></patternFill></fill>').join('') + '</fills><borders count="2"><border/><border>' + ['left', 'right', 'top', 'bottom'].map(x => '<' + x + ' style="thin"><color auto="1"/></' + x + '>').join('') + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="12"><xf/>' +
+  [[0, 2, 2], [0, 1, 3], [0, 1, 3, 90], [0, 1, 4], [0, 0, 0], [164, 0, 0], [165, 0, 0], [166, 0, 0], [0, 1, 0], [4, 0, 0], [4, 1, 5]].map(x => '<xf numFmtId="' + x[0] + '" fontId="' + x[1] + '" fillId="' + x[2] + '" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"' + (x[3] ? ' textRotation="90"' : '') + '/></xf>').join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 async function xlsx(name, sheets) {
   const enc = new TextEncoder(), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', ns = 'http:/' + '/schemas.openxmlformats.org/', M = ns + 'spreadsheetml/2006/main', D = ns + 'officeDocument/2006/relationships', K = ns + 'package/2006/';
   const clean = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
