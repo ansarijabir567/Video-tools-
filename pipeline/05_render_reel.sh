@@ -11,7 +11,8 @@ set -euo pipefail
 P="$(cd "$1" && pwd)"; OUT="$(realpath -m "$2")"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; VBITRATE="${VBITRATE:-12M}"; VMAX="${VMAX:-16M}"
 R=/home/user/video-tools/remotion
 mkdir -p "$P/public/fonts"; cp -u "$R"/fonts/*.woff2 "$P/public/fonts/"; ln -f "$P/edited.mp4" "$P/public/edited.mp4" 2>/dev/null || cp "$P/edited.mp4" "$P/public/edited.mp4"
-python3 - "$P" "$CAP" "$FONT" <<'PY'
+# PROPS_READY=1: keep the project's own props.json (e.g. one with overlays / sfxEvents)
+[ -n "${PROPS_READY:-}" ] || python3 - "$P" "$CAP" "$FONT" <<'PY'
 import json, os, sys
 P, capfile, font = sys.argv[1:4]
 tl = json.load(open(f"{P}/timeline.json")); cap = json.load(open(f"{P}/{capfile}"))

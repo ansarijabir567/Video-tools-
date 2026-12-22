@@ -51,3 +51,22 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 - Short pieces: `02_cut_and_transition.py --hard-cut-last 6` turns the last 6 joins into clean cuts (no dissolve, no whoosh).
   Dissolving a punched-in shot into a normal one shows a double image, which looks like a glitch on quick cuts.
   After changing cuts, `remap_captions.py old_timeline.json timeline.json captions*.json` moves caption times to match.
+
+## Multi-clip story reels (several takes → one edit)
+
+```bash
+python3 pipeline/02m_multi_edit.py edl.json edit/        # cut pieces from several clips -> edit/edited.mp4, voice_raw.wav, timeline.json
+python3 pipeline/02b_level_voice.py edit/voice_raw.wav public/audio/voice.wav
+python3 pipeline/04m_story_music_sfx.py public/audio DURATION --switch T_SERIOUS --lift T_CTA   # playful -> serious music + SFX
+python3 pipeline/04b_duck_music.py public/audio/voice.wav public/audio/music.wav public/audio/music_ducked.wav
+PROPS_READY=1 pipeline/05_render_reel.sh PROJECT final_reel.mp4   # uses the project's own props.json
+```
+
+| Piece | What it does |
+|---|---|
+| `02m_multi_edit.py` | EDL: `sources` (path, `gain_db`) + `pieces` (src, in/out, `speed` fast-forward, `look` grade, `zoom`, `trim` pauses, `captions` in source time). Hard cuts, alternating zoom on jump cuts, captions moved onto the new timeline |
+| `04m_story_music_sfx.py` | Original music in two moods (cheerful loop → slow Am-F-C-G piano, lift for the CTA) + clap, applause, sparkle, tick, alarm, heart, swish, boom, ding, riser |
+| `remotion/src/Overlays.tsx` | Code-drawn B-roll: confetti, calendar, spinning clock, hearts, scrolling phone, notification, ❌ chips, pill + comment CTA, labels, flash/dip; plus video punch-ins / shakes |
+| `HindiReel` props | `overlays`, `punches`, `sfxEvents` (any sound at any time), `keywordPops` |
+
+Clean Hindi transcripts of quiet phone audio: Whisper `large-v3` (`models/download-ggml-model.sh large-v3`), speech chunks transcribed one by one.
