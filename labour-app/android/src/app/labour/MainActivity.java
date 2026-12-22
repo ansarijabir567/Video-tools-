@@ -152,6 +152,13 @@ public class MainActivity extends Activity {
       final byte[] b = Base64.decode(b64, Base64.DEFAULT);
       runOnUiThread(new Runnable() { @Override public void run() { deliver(name, b); } });
     }
+    /* SMS ऐप मैसेज लिखा हुआ खोलता है। ऐप खुद SMS नहीं भेजता, इसलिए SMS की अनुमति भी नहीं माँगता। */
+    @JavascriptInterface public void sms(final String to, final String text) {
+      runOnUiThread(new Runnable() { @Override public void run() {
+        try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:+" + to)).putExtra("sms_body", text)); }
+        catch (ActivityNotFoundException e) { toast("SMS ऐप नहीं मिला"); }
+      } });
+    }
     @JavascriptInterface public void print() {
       runOnUiThread(new Runnable() { @Override public void run() {
         ((PrintManager) getSystemService(PRINT_SERVICE)).print("bill", web.createPrintDocumentAdapter("bill"), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
