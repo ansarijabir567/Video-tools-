@@ -1,0 +1,473 @@
+/**
+ * लेबर हाज़िरी, हिसाब और बिल: Google Sheet के अंदर चलने वाला ऐप।
+ * सारा डेटा इसी Sheet में रहता है। हर सेल टेक्स्ट के रूप में रखी जाती है,
+ * ताकि Sheets तारीख या नंबर को अपने आप न बदले।
+ */
+const TABLES = {
+  Users: ['id', 'name', 'role', 'sites', 'salt', 'pin', 'active'],
+  Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active'],
+  Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active'],
+  Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at'],
+  Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted'],
+  Visits: ['id', 'date', 'site', 'lat', 'lng', 'dist', 'by', 'at'],
+  Bills: ['id', 'no', 'date', 'from', 'to', 'sites', 'total', 'data', 'deleted'],
+  Settings: ['id', 'value']
+};
+const CATS = ['helper', 'mason', 'fitter', 'carpenter', 'supervisor'];
+const DEFAULTS = {
+  company: '', address: '', gstin: '', gst: '0', editDays: '3',
+  types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
+};
+const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill'];
+
+/* ---------- शुरू करना ---------- */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('लेबर ऐप').addItem('पहली बार सेटअप / मालिक का PIN बदलें', 'setup').addToUi();
+}
+
+function setup() {
+  const ui = SpreadsheetApp.getUi();
+  const n = ui.prompt('मालिक का नाम', 'इसी नाम से लॉगिन होगा', ui.ButtonSet.OK_CANCEL);
+  if (n.getSelectedButton() !== ui.Button.OK) return;
+  const p = ui.prompt('6 अंकों का PIN', 'यह PIN किसी को न दें', ui.ButtonSet.OK_CANCEL);
+  if (p.getSelectedButton() !== ui.Button.OK) return;
+  try {
+    createOwner_(n.getResponseText(), p.getResponseText());
+    ui.alert('सेटअप पूरा हुआ। अब Deploy करके ऐप का लिंक खोलें।');
+  } catch (e) { ui.alert(e.message); }
+}
+
+function createOwner_(name, pin) {
+  Object.keys(TABLES).forEach(sheet_);
+  name = text_(name, 60, 'नाम');
+  const same = read_('Users').find(u => lower_(u.name) === lower_(name));
+  if (same && same.role !== 'owner') throw new Error('यह नाम एक सुपरवाइज़र का है। दूसरा नाम लिखें।');
+  put_('Users', [Object.assign({ id: same ? same.id : id_(), name: name, role: 'owner', sites: '', active: '1' }, pinFields_(pin))]);
+}
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('लेबर हाज़िरी और बिल')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* ---------- ब्राउज़र से आने वाली हर माँग यहीं से गुज़रती है ---------- */
+
+function api(action, token, data) {
+  let lock;
+  try {
+    data = data || {};
+    if (action === 'login') return { ok: true, data: login_(data) };
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) throw new Error('गलत अनुरोध');
+    if (WRITES.indexOf(action) >= 0) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
+    const u = auth_(token);
+    const out = ACTIONS[action](u, data);
+    if (lock) SpreadsheetApp.flush();
+    return { ok: true, data: out };
+  } catch (e) {
+    return { ok: false, error: e.message, login: e.message === 'LOGIN' };
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+}
+
+const ACTIONS = {
+  boot: function (u) {
+    const mine = sitesOf_(u);
+    const s = settings_();
+    const out = {
+      me: { id: u.id, name: u.name, role: u.role },
+      today: today_(),
+      sites: mine.map(x => u.role === 'owner' ? x : { id: x.id, name: x.name, lat: x.lat, lng: x.lng, active: x.active }),
+      workers: read_('Workers').filter(w => canWorker_(u, w)),
+      editDays: num_(s.editDays)
+    };
+    if (u.role === 'owner') {
+      out.settings = s;
+      out.users = read_('Users').map(x => ({ id: x.id, name: x.name, role: x.role, sites: x.sites, active: x.active }));
+    }
+    return out;
+  },
+
+  /* एक दिन, एक साइट: हाज़िरी, आज और कल का एडवांस, अब तक का बाकी */
+  day: function (u, d) {
+    const date = date_(d.date), mine = sitesOf_(u), att = read_('Attendance'), pay = payments_();
+    const visits = read_('Visits').filter(v => v.date === date);
+    const overview = mine.filter(s => s.active === '1').map(s => {
+      const a = att.filter(x => x.site === s.id && x.date === date && x.p !== '');
+      const v = visits.find(x => x.site === s.id);
+      return { site: s.id, marked: a.length, present: a.filter(x => num_(x.p) > 0).length, dist: v ? v.dist : '', lat: v ? v.lat : '', lng: v ? v.lng : '', by: a.length ? a[a.length - 1].by : '' };
+    });
+    if (!d.site) return { overview: overview, rows: [] };
+    needSite_(u, d.site);
+    const y = addDays_(date, -1), bal = balances_(att, pay);
+    const rows = read_('Workers').filter(w => (w.site === d.site && w.active === '1') || att.some(a => a.worker === w.id && a.site === d.site && a.date === date && a.p !== ''))
+      .map(w => {
+        const get = dt => att.find(a => a.worker === w.id && a.site === d.site && a.date === dt);
+        const t = get(date), k = get(y);
+        const adv = pay.find(p => p.id === advId_(date, d.site, w.id));
+        return {
+          id: w.id, name: w.name, cat: w.cat, p: t ? t.p : '', adv: adv ? num_(adv.amount) : 0,
+          yp: k ? k.p : '', yadv: sum_(pay.filter(p => p.worker === w.id && p.date === y), p => num_(p.amount)),
+          bal: money_(num_(w.opening) + (bal[w.id] || 0))
+        };
+      });
+    return { overview: overview, rows: rows };
+  },
+
+  saveDay: function (u, d) {
+    const date = date_(d.date);
+    needSite_(u, d.site); needDate_(u, date);
+    const workers = index_(read_('Workers')), att = read_('Attendance'), old = index_(att), oldPay = index_(read_('Payments'));
+    const A = [], P = [], at = now_();
+    if (!Array.isArray(d.rows) || d.rows.length > 1000) throw new Error('गलत सूची');
+    d.rows.forEach(r => {
+      const w = workers[r.id], key = date + '|' + d.site + '|' + r.id, had = old[key];
+      if (!w || (w.site !== d.site && !had)) throw new Error('यह लेबर इस साइट पर नहीं है');
+      if (r.p !== undefined) {
+        const p = r.p === '' ? '' : String(r.p);
+        if (['', '0', '0.5', '1', '1.5', '2'].indexOf(p) < 0) throw new Error('हाज़िरी गलत है: ' + w.name);
+        const other = sum_(att.filter(a => a.worker === w.id && a.date === date && a.site !== d.site), a => num_(a.p));
+        if (num_(p) > 0 && other > 0 && other + num_(p) > 1.5) throw new Error(w.name + ' की इस दिन दूसरी साइट पर ' + other + ' हाज़िरी लगी है');
+        if (p !== '' || had) A.push({ id: key, date: date, site: d.site, worker: w.id, cat: had ? had.cat : w.cat, p: p, wage: had ? had.wage : w.wage, by: u.name, at: at });
+      }
+      if (r.adv !== undefined) {
+        const id = advId_(date, d.site, w.id), amount = amount_(r.adv, true);
+        if (amount || oldPay[id]) P.push({ id: id, date: date, worker: w.id, site: d.site, amount: amount, note: 'एडवांस', by: u.name, at: at, deleted: amount ? '' : '1' });
+      }
+    });
+    put_('Attendance', A); put_('Payments', P);
+    if (d.loc) {
+      const lat = coord_(d.loc.lat, 90), lng = coord_(d.loc.lng, 180), s = index_(read_('Sites'))[d.site];
+      if (lat !== '' && lng !== '') put_('Visits', [{ id: date + '|' + d.site, date: date, site: d.site, lat: lat, lng: lng, dist: s.lat !== '' && s.lng !== '' ? Math.round(distance_(num_(lat), num_(lng), num_(s.lat), num_(s.lng))) : '', by: u.name, at: at }]);
+    }
+    return ACTIONS.day(u, d);
+  },
+
+  /* महीने का हिसाब: पिछला + कमाई - लिया = बाकी (माइनस हो तो टूट) */
+  ledger: function (u, d) {
+    const from = date_(d.from), to = date_(d.to);
+    if (d.site) needSite_(u, d.site);
+    const att = read_('Attendance'), pay = payments_();
+    const aBy = group_(att, 'worker'), pBy = group_(pay, 'worker');
+    return read_('Workers').filter(w => canWorker_(u, w)).map(w => {
+      const a = aBy[w.id] || [], p = pBy[w.id] || [];
+      const r = { id: w.id, name: w.name, cat: w.cat, days: 0, present: 0, absent: 0, prev: num_(w.opening), earned: 0, paid: 0 };
+      let here = w.site === d.site || !d.site, moved = false;
+      a.forEach(x => {
+        if (x.p === '' || x.date > to) return;
+        const v = num_(x.p) * num_(x.wage);
+        if (x.date < from) { r.prev += v; return; }
+        if (x.site === d.site) here = true;
+        moved = true; r.days += num_(x.p); r.earned += v;
+        if (num_(x.p) > 0) r.present++; else r.absent++;
+      });
+      p.forEach(x => { if (x.date > to) return; if (x.date < from) r.prev -= num_(x.amount); else { r.paid += num_(x.amount); moved = true; } });
+      ['prev', 'earned', 'paid'].forEach(k => { r[k] = money_(r[k]); });
+      r.bal = money_(r.prev + r.earned - r.paid);
+      return here && (w.active === '1' || moved || r.bal) ? r : null;
+    }).filter(Boolean);
+  },
+
+  /* एक लेबर का कार्ड, रोज़ का हिसाब */
+  card: function (u, d) {
+    const w = needWorker_(u, d.worker), from = date_(d.from), to = date_(d.to), sites = index_(read_('Sites'));
+    const a = read_('Attendance').filter(x => x.worker === w.id && x.p !== '' && x.date <= to);
+    const p = payments_().filter(x => x.worker === w.id && x.date <= to);
+    const prev = num_(w.opening) + sum_(a.filter(x => x.date < from), x => num_(x.p) * num_(x.wage)) - sum_(p.filter(x => x.date < from), x => num_(x.amount));
+    const name = id => sites[id] ? sites[id].name : '';
+    return {
+      worker: w, prev: money_(prev),
+      att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, wage: num_(x.wage), site: name(x.site) })),
+      pay: p.filter(x => x.date >= from).map(x => ({ id: x.id, date: x.date, amount: num_(x.amount), note: x.note, by: x.by }))
+    };
+  },
+
+  addPayment: function (u, d) {
+    const w = needWorker_(u, d.worker), date = date_(d.date);
+    needDate_(u, date);
+    if (!/^[a-z0-9]{8,40}$/.test(d.id || '')) throw new Error('गलत अनुरोध');
+    if (index_(read_('Payments'))[d.id]) return true;
+    put_('Payments', [{ id: d.id, date: date, worker: w.id, site: w.site, amount: amount_(d.amount), note: text_(d.note, 100), by: u.name, at: now_(), deleted: '' }]);
+    return true;
+  },
+
+  deletePayment: function (u, d) {
+    const p = index_(read_('Payments'))[d.id];
+    if (!p) throw new Error('पेमेंट नहीं मिला');
+    needWorker_(u, p.worker); needDate_(u, p.date);
+    p.deleted = '1'; p.by = u.name; p.at = now_();
+    put_('Payments', [p]);
+    return true;
+  },
+
+  bill: function (u, d) {
+    owner_(u);
+    const from = date_(d.from), to = date_(d.to), s = settings_(), types = JSON.parse(s.types);
+    if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
+    const workers = index_(read_('Workers')), att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
+    const sites = read_('Sites').filter(x => (d.sites || []).indexOf(x.id) >= 0).map(x => {
+      const rows = {}, days = {};
+      att.filter(a => a.site === x.id).forEach(a => {
+        const k = a.worker + '|' + a.cat;
+        const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, total: 0 });
+        r.marks[a.date] = num_(a.p); r.total += num_(a.p);
+        days[a.cat] = (days[a.cat] || 0) + num_(a.p);
+      });
+      const lines = CATS.filter(c => days[c]).map(c => {
+        const rate = num_(types[c] === 'U' ? x.unskilled : x.skilled);
+        return { cat: c, type: types[c], days: days[c], rate: rate, amount: money_(days[c] * rate) };
+      });
+      return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: Object.keys(rows).map(k => rows[k]).sort((a, b) => a.name < b.name ? -1 : 1) };
+    });
+    const sub = money_(sum_(sites, x => x.total)), gst = money_(sub * num_(s.gst) / 100);
+    const saved = read_('Bills').filter(b => b.deleted !== '1');
+    return {
+      from: from, to: to, sites: sites, sub: sub, gstRate: num_(s.gst), gst: gst, total: money_(sub + gst),
+      company: s.company, address: s.address, gstin: s.gstin,
+      overlap: saved.filter(b => b.from <= to && b.to >= from && b.sites.split(',').some(i => (d.sites || []).indexOf(i) >= 0)).map(b => b.no)
+    };
+  },
+
+  bills: function (u) {
+    owner_(u);
+    return read_('Bills').filter(b => b.deleted !== '1').reverse().map(b => ({ id: b.id, no: b.no, date: b.date, from: b.from, to: b.to, total: num_(b.total), data: JSON.parse(b.data) }));
+  },
+
+  /* सेव किया बिल बाद में रेट या हाज़िरी बदलने पर भी नहीं बदलता */
+  saveBill: function (u, d) {
+    const b = ACTIONS.bill(u, d), no = text_(d.no, 30, 'बिल नंबर');
+    if (!b.total) throw new Error('इस बिल की रकम शून्य है');
+    if (money_(d.total) !== b.total) throw new Error('हिसाब बीच में बदल गया है। बिल दोबारा बनाएँ।');
+    if (read_('Bills').some(x => x.deleted !== '1' && lower_(x.no) === lower_(no))) throw new Error('यह बिल नंबर पहले से है');
+    b.sites.forEach(s => { delete s.rows; });
+    delete b.overlap;
+    b.no = no; b.date = today_();
+    put_('Bills', [{ id: id_(), no: no, date: b.date, from: b.from, to: b.to, sites: b.sites.map(s => s.id).join(','), total: b.total, data: JSON.stringify(b), deleted: '' }]);
+    return true;
+  },
+
+  deleteBill: function (u, d) {
+    owner_(u);
+    const b = index_(read_('Bills'))[d.id];
+    if (!b) throw new Error('बिल नहीं मिला');
+    b.deleted = '1'; put_('Bills', [b]);
+    return true;
+  },
+
+  saveSite: function (u, d) {
+    owner_(u);
+    const old = existing_('Sites', d.id);
+    put_('Sites', [{ id: old ? old.id : id_(), name: text_(d.name, 80, 'साइट का नाम'), client: text_(d.client, 100), lat: coord_(d.lat, 90), lng: coord_(d.lng, 180), skilled: amount_(d.skilled, true), unskilled: amount_(d.unskilled, true), active: d.active ? '1' : '0' }]);
+    return ACTIONS.boot(u);
+  },
+
+  saveWorker: function (u, d) {
+    const old = existing_('Workers', d.id), own = u.role === 'owner';
+    if (old) needWorker_(u, old.id);
+    needSite_(u, d.site);
+    if (CATS.indexOf(d.cat) < 0) throw new Error('काम चुनें');
+    const wage = old && !own ? old.wage : amount_(d.wage);
+    const opening = own ? signed_(d.opening) : (old ? old.opening : 0);
+    const w = { id: old ? old.id : id_(), name: text_(d.name, 60, 'नाम'), cat: d.cat, wage: wage, site: d.site, opening: opening, phone: text_(d.phone, 15), active: d.active ? '1' : '0' };
+    if (old && own && d.wageFrom) {
+      const from = date_(d.wageFrom);
+      put_('Attendance', read_('Attendance').filter(a => a.worker === w.id && a.date >= from).map(a => Object.assign(a, { wage: wage })));
+    }
+    put_('Workers', [w]);
+    return ACTIONS.boot(u);
+  },
+
+  saveUser: function (u, d) {
+    owner_(u);
+    const old = existing_('Users', d.id), name = text_(d.name, 60, 'नाम');
+    if (read_('Users').some(x => lower_(x.name) === lower_(name) && (!old || x.id !== old.id))) throw new Error('यह नाम पहले से है');
+    if (!old && !d.pin) throw new Error('PIN डालें');
+    const all = read_('Sites').map(s => s.id);
+    const n = Object.assign({}, old || { id: id_() }, { name: name, sites: (d.sites || []).filter(s => all.indexOf(s) >= 0).join(',') });
+    if (!old || old.id !== u.id) { n.role = d.role === 'owner' ? 'owner' : 'supervisor'; n.active = d.active ? '1' : '0'; }
+    if (d.pin) Object.assign(n, pinFields_(d.pin));
+    put_('Users', [n]);
+    return ACTIONS.boot(u);
+  },
+
+  saveSettings: function (u, d) {
+    owner_(u);
+    const types = {};
+    CATS.forEach(c => { types[c] = d.types && d.types[c] === 'U' ? 'U' : 'S'; });
+    const gst = num_(d.gst), days = num_(d.editDays);
+    if (!(gst >= 0 && gst <= 50)) throw new Error('GST गलत है');
+    if (!(days >= 0 && days <= 60)) throw new Error('दिन 0 से 60 के बीच रखें');
+    const v = { company: text_(d.company, 100), address: text_(d.address, 200), gstin: text_(d.gstin, 20), gst: gst, editDays: Math.floor(days), types: JSON.stringify(types) };
+    put_('Settings', Object.keys(v).map(k => ({ id: k, value: v[k] })));
+    return ACTIONS.boot(u);
+  }
+};
+
+/* ---------- लॉगिन ---------- */
+
+function login_(d) {
+  const name = lower_(d.name || ''), cache = CacheService.getScriptCache(), key = 'f' + hash_(name, 'try');
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= 5) throw new Error('5 बार गलत PIN डाला गया। 15 मिनट बाद कोशिश करें।');
+  const u = read_('Users').find(x => x.active === '1' && lower_(x.name) === name);
+  if (!u || hash_(String(d.pin || ''), u.salt) !== u.pin) {
+    cache.put(key, String(fails + 1), 900);
+    throw new Error('नाम या PIN गलत है');
+  }
+  cache.remove(key);
+  const body = u.id + '.' + (Date.now() + 60 * 864e5);
+  return { token: body + '.' + hash_(body, u.pin) };
+}
+
+function auth_(token) {
+  const t = String(token || '').split('.');
+  const u = t.length === 3 && Number(t[1]) > Date.now() && read_('Users').find(x => x.id === t[0] && x.active === '1');
+  if (!u || hash_(t[0] + '.' + t[1], u.pin) !== t[2]) throw new Error('LOGIN');
+  return u;
+}
+
+function secret_() {
+  const p = PropertiesService.getScriptProperties();
+  let s = p.getProperty('SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SECRET', s); }
+  return s;
+}
+function hash_(value, salt) {
+  return Utilities.computeHmacSha256Signature(salt + ':' + value, secret_()).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+function pinFields_(pin) {
+  if (!/^\d{6}$/.test(String(pin))) throw new Error('PIN ठीक 6 अंकों का रखें');
+  const salt = Utilities.getUuid();
+  return { salt: salt, pin: hash_(String(pin), salt) };
+}
+
+/* ---------- अनुमति ---------- */
+
+function owner_(u) { if (u.role !== 'owner') throw new Error('यह काम सिर्फ़ मालिक कर सकता है'); }
+function sitesOf_(u) {
+  const mine = u.sites.split(',');
+  return read_('Sites').filter(s => u.role === 'owner' || (s.active === '1' && mine.indexOf(s.id) >= 0));
+}
+function needSite_(u, id) { if (!sitesOf_(u).some(s => s.id === id)) throw new Error('यह साइट आपके पास नहीं है'); }
+function canWorker_(u, w) { return u.role === 'owner' || u.sites.split(',').indexOf(w.site) >= 0; }
+function needWorker_(u, id) {
+  const w = index_(read_('Workers'))[id];
+  if (!w || !canWorker_(u, w)) throw new Error('यह लेबर आपकी साइट पर नहीं है');
+  return w;
+}
+function needDate_(u, date) {
+  const t = today_();
+  if (date > t) throw new Error('आगे की तारीख नहीं चलेगी');
+  const n = Number(settings_().editDays);
+  if (u.role !== 'owner' && date < addDays_(t, -n)) throw new Error(n + ' दिन से पुरानी एंट्री सिर्फ़ मालिक बदल सकता है');
+}
+function existing_(table, id) {
+  if (!id) return null;
+  const x = index_(read_(table))[id];
+  if (!x) throw new Error('रिकॉर्ड नहीं मिला');
+  return x;
+}
+
+/* ---------- जाँच और हिसाब ---------- */
+
+function text_(v, max, need) {
+  v = String(v == null ? '' : v).trim().slice(0, max);
+  if (need && !v) throw new Error(need + ' लिखें');
+  return v;
+}
+function lower_(v) { return String(v).trim().toLowerCase(); }
+function num_(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+function money_(n) { return Math.round((num_(n) + Number.EPSILON) * 100) / 100; }
+function signed_(v) {
+  const n = Number(v || 0);
+  if (!isFinite(n) || Math.abs(n) > 1e8) throw new Error('रकम गलत है');
+  return money_(n);
+}
+function amount_(v, zero) {
+  const n = signed_(v);
+  if (n < 0 || (!n && !zero)) throw new Error('रकम सही लिखें');
+  return n;
+}
+function coord_(v, max) {
+  if (v === '' || v == null) return '';
+  const n = Number(v);
+  if (!isFinite(n) || Math.abs(n) > max) throw new Error('लोकेशन गलत है');
+  return n.toFixed(6);
+}
+function date_(v) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(v || '') || addDays_(v, 0) !== v) throw new Error('तारीख गलत है');
+  return v;
+}
+function addDays_(d, n) {
+  const x = new Date(d + 'T00:00:00Z');
+  if (isNaN(x)) return '';
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+function today_() { return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'); }
+function now_() { return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm'); }
+function id_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+function advId_(date, site, worker) { return 'A|' + date + '|' + site + '|' + worker; }
+function sum_(list, f) { return list.reduce((t, x) => t + f(x), 0); }
+function index_(list) { const o = Object.create(null); list.forEach(x => { o[x.id] = x; }); return o; }
+function group_(list, k) { const o = Object.create(null); list.forEach(x => { (o[x[k]] = o[x[k]] || []).push(x); }); return o; }
+function payments_() { return read_('Payments').filter(p => p.deleted !== '1'); }
+function settings_() {
+  const s = Object.assign({}, DEFAULTS);
+  read_('Settings').forEach(r => { s[r.id] = r.value; });
+  return s;
+}
+function balances_(att, pay) {
+  const o = {};
+  att.forEach(a => { o[a.worker] = (o[a.worker] || 0) + num_(a.p) * num_(a.wage); });
+  pay.forEach(p => { o[p.worker] = (o[p.worker] || 0) - num_(p.amount); });
+  return o;
+}
+function distance_(a, b, c, d) {
+  const r = Math.PI / 180;
+  const h = Math.pow(Math.sin((c - a) * r / 2), 2) + Math.cos(a * r) * Math.cos(c * r) * Math.pow(Math.sin((d - b) * r / 2), 2);
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+
+/* ---------- Sheet पढ़ना और लिखना ---------- */
+
+function sheet_(name) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    write_(sh, 1, [TABLES[name]]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function read_(name) {
+  const sh = sheet_(name), n = sh.getLastRow() - 1, cols = TABLES[name];
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, cols.length).getDisplayValues().filter(r => r[0] !== '').map(r => {
+    const o = {};
+    cols.forEach((c, i) => { o[c] = r[i]; });
+    return o;
+  });
+}
+/* पंक्ति id से मिलती है तो बदलती है, नहीं तो नीचे जुड़ती है */
+function put_(name, list) {
+  if (!list.length) return;
+  const sh = sheet_(name), cols = TABLES[name], n = sh.getLastRow() - 1, at = Object.create(null), fresh = [];
+  if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach((r, i) => { at[r[0]] = i + 2; });
+  list.forEach(o => {
+    const row = cols.map(c => cell_(o[c]));
+    if (at[o.id]) write_(sh, at[o.id], [row]); else fresh.push(row);
+  });
+  if (fresh.length) write_(sh, n + 2, fresh);
+}
+function cell_(v) {
+  v = String(v == null ? '' : v);
+  return /^[=+\-@']/.test(v) && isNaN(Number(v)) ? "'" + v : v;
+}
+function write_(sh, row, rows) {
+  const need = row + rows.length - 1 - sh.getMaxRows();
+  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
+  sh.getRange(row, 1, rows.length, rows[0].length).setNumberFormat('@').setValues(rows);
+}
