@@ -7,7 +7,7 @@ const TABLES = {
   Users: ['id', 'name', 'role', 'sites', 'salt', 'pin', 'active'],
   Sites: ['id', 'name', 'client', 'lat', 'lng', 'skilled', 'unskilled', 'active'],
   Workers: ['id', 'name', 'cat', 'wage', 'site', 'opening', 'phone', 'active'],
-  Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at'],
+  Attendance: ['id', 'date', 'site', 'worker', 'cat', 'p', 'wage', 'by', 'at', 'ot', 'hrs'],
   Payments: ['id', 'date', 'worker', 'site', 'amount', 'note', 'by', 'at', 'deleted'],
   Visits: ['id', 'date', 'site', 'lat', 'lng', 'dist', 'by', 'at'],
   Bills: ['id', 'no', 'date', 'from', 'to', 'sites', 'total', 'data', 'deleted'],
@@ -15,7 +15,7 @@ const TABLES = {
 };
 const CATS = ['helper', 'mason', 'fitter', 'carpenter', 'supervisor'];
 const DEFAULTS = {
-  company: '', address: '', gstin: '', gst: '0', editDays: '3',
+  company: '', address: '', gstin: '', gst: '0', editDays: '3', dayHours: '8',
   types: JSON.stringify({ helper: 'U', mason: 'S', fitter: 'S', carpenter: 'S', supervisor: 'S' })
 };
 const WRITES = ['saveDay', 'addPayment', 'deletePayment', 'saveSite', 'saveWorker', 'saveUser', 'saveSettings', 'saveBill', 'deleteBill'];
@@ -80,7 +80,7 @@ const ACTIONS = {
       today: today_(),
       sites: mine.map(x => u.role === 'owner' ? x : { id: x.id, name: x.name, lat: x.lat, lng: x.lng, active: x.active }),
       workers: read_('Workers').filter(w => canWorker_(u, w)),
-      editDays: num_(s.editDays)
+      editDays: num_(s.editDays), dayHours: num_(s.dayHours)
     };
     if (u.role === 'owner') {
       out.settings = s;
@@ -107,8 +107,8 @@ const ACTIONS = {
         const t = get(date), k = get(y);
         const adv = pay.find(p => p.id === advId_(date, d.site, w.id));
         return {
-          id: w.id, name: w.name, cat: w.cat, p: t ? t.p : '', adv: adv ? num_(adv.amount) : 0,
-          yp: k ? k.p : '', yadv: sum_(pay.filter(p => p.worker === w.id && p.date === y), p => num_(p.amount)),
+          id: w.id, name: w.name, cat: w.cat, p: t ? t.p : '', ot: t ? num_(t.ot) : 0, adv: adv ? num_(adv.amount) : 0,
+          yp: k ? k.p : '', yot: k ? num_(k.ot) : 0, yadv: sum_(pay.filter(p => p.worker === w.id && p.date === y), p => num_(p.amount)),
           bal: money_(num_(w.opening) + (bal[w.id] || 0))
         };
       });
@@ -119,17 +119,20 @@ const ACTIONS = {
     const date = date_(d.date);
     needSite_(u, d.site); needDate_(u, date);
     const workers = index_(read_('Workers')), att = read_('Attendance'), old = index_(att), oldPay = index_(read_('Payments'));
-    const A = [], P = [], at = now_();
+    const A = [], P = [], at = now_(), hrs = settings_().dayHours;
     if (!Array.isArray(d.rows) || d.rows.length > 1000) throw new Error('गलत सूची');
     d.rows.forEach(r => {
       const w = workers[r.id], key = date + '|' + d.site + '|' + r.id, had = old[key];
       if (!w || (w.site !== d.site && !had)) throw new Error('यह लेबर इस साइट पर नहीं है');
-      if (r.p !== undefined) {
-        const p = r.p === '' ? '' : String(r.p);
+      if (r.p !== undefined || r.ot !== undefined) {
+        const p = String(r.p !== undefined ? r.p : had ? had.p : '');
+        const ot = p === '' ? 0 : num_(r.ot !== undefined ? r.ot : had ? had.ot : 0);
+        if (!(ot >= 0 && ot <= 16) || (r.ot && isNaN(Number(r.ot)))) throw new Error('ओवरटाइम 0 से 16 घंटे के बीच लिखें: ' + w.name);
+        if (p === '' && num_(r.ot)) throw new Error('पहले हाज़िरी लगाएँ: ' + w.name);
         if (['', '0', '0.5', '1', '1.5', '2'].indexOf(p) < 0) throw new Error('हाज़िरी गलत है: ' + w.name);
         const other = sum_(att.filter(a => a.worker === w.id && a.date === date && a.site !== d.site), a => num_(a.p));
         if (num_(p) > 0 && other > 0 && other + num_(p) > 1.5) throw new Error(w.name + ' की इस दिन दूसरी साइट पर ' + other + ' हाज़िरी लगी है');
-        if (p !== '' || had) A.push({ id: key, date: date, site: d.site, worker: w.id, cat: had ? had.cat : w.cat, p: p, wage: had ? had.wage : w.wage, by: u.name, at: at });
+        if (p !== '' || had) A.push({ id: key, date: date, site: d.site, worker: w.id, cat: had ? had.cat : w.cat, p: p, wage: had ? had.wage : w.wage, by: u.name, at: at, ot: ot, hrs: had && had.hrs ? had.hrs : hrs });
       }
       if (r.adv !== undefined) {
         const id = advId_(date, d.site, w.id), amount = amount_(r.adv, true);
@@ -150,16 +153,16 @@ const ACTIONS = {
     if (d.site) needSite_(u, d.site);
     const att = read_('Attendance'), pay = payments_();
     const aBy = group_(att, 'worker'), pBy = group_(pay, 'worker');
-    return read_('Workers').filter(w => canWorker_(u, w)).map(w => {
+    const rows = read_('Workers').filter(w => canWorker_(u, w)).map(w => {
       const a = aBy[w.id] || [], p = pBy[w.id] || [];
-      const r = { id: w.id, name: w.name, cat: w.cat, days: 0, present: 0, absent: 0, prev: num_(w.opening), earned: 0, paid: 0 };
+      const r = { id: w.id, name: w.name, cat: w.cat, site: w.site, days: 0, ot: 0, present: 0, absent: 0, prev: num_(w.opening), earned: 0, paid: 0 };
       let here = w.site === d.site || !d.site, moved = false;
       a.forEach(x => {
         if (x.p === '' || x.date > to) return;
-        const v = num_(x.p) * num_(x.wage);
+        const v = pay1_(x);
         if (x.date < from) { r.prev += v; return; }
         if (x.site === d.site) here = true;
-        moved = true; r.days += num_(x.p); r.earned += v;
+        moved = true; r.days += num_(x.p); r.ot += num_(x.ot); r.earned += v;
         if (num_(x.p) > 0) r.present++; else r.absent++;
       });
       p.forEach(x => { if (x.date > to) return; if (x.date < from) r.prev -= num_(x.amount); else { r.paid += num_(x.amount); moved = true; } });
@@ -167,6 +170,17 @@ const ACTIONS = {
       r.bal = money_(r.prev + r.earned - r.paid);
       return here && (w.active === '1' || moved || r.bal) ? r : null;
     }).filter(Boolean);
+    /* साइट के हिसाब से जोड़: काम और पैसा जिस साइट पर लगा, बाकी/टूट लेबर की अभी की साइट पर */
+    const inRange = x => x.date >= from && x.date <= to;
+    const sites = sitesOf_(u).map(s => {
+      const a = att.filter(x => x.site === s.id && x.p !== '' && inRange(x)), l = rows.filter(r => r.site === s.id);
+      return {
+        id: s.id, days: sum_(a, x => num_(x.p)), ot: sum_(a, x => num_(x.ot)), earned: money_(sum_(a, pay1_)),
+        paid: money_(sum_(pay.filter(x => x.site === s.id && inRange(x)), x => num_(x.amount))),
+        due: money_(sum_(l, r => Math.max(r.bal, 0))), short: money_(sum_(l, r => Math.max(-r.bal, 0)))
+      };
+    });
+    return { rows: rows, sites: sites };
   },
 
   /* एक लेबर का कार्ड, रोज़ का हिसाब */
@@ -174,11 +188,11 @@ const ACTIONS = {
     const w = needWorker_(u, d.worker), from = date_(d.from), to = date_(d.to), sites = index_(read_('Sites'));
     const a = read_('Attendance').filter(x => x.worker === w.id && x.p !== '' && x.date <= to);
     const p = payments_().filter(x => x.worker === w.id && x.date <= to);
-    const prev = num_(w.opening) + sum_(a.filter(x => x.date < from), x => num_(x.p) * num_(x.wage)) - sum_(p.filter(x => x.date < from), x => num_(x.amount));
+    const prev = num_(w.opening) + sum_(a.filter(x => x.date < from), pay1_) - sum_(p.filter(x => x.date < from), x => num_(x.amount));
     const name = id => sites[id] ? sites[id].name : '';
     return {
       worker: w, prev: money_(prev),
-      att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, wage: num_(x.wage), site: name(x.site) })),
+      att: a.filter(x => x.date >= from).map(x => ({ date: x.date, p: x.p, ot: num_(x.ot), pay: pay1_(x), site: name(x.site) })),
       pay: p.filter(x => x.date >= from).map(x => ({ id: x.id, date: x.date, amount: num_(x.amount), note: x.note, by: x.by }))
     };
   },
@@ -207,16 +221,19 @@ const ACTIONS = {
     if (from > to || addDays_(from, 92) < to) throw new Error('तारीख 3 महीने के अंदर रखें');
     const workers = index_(read_('Workers')), att = read_('Attendance').filter(a => a.p !== '' && a.date >= from && a.date <= to);
     const sites = read_('Sites').filter(x => (d.sites || []).indexOf(x.id) >= 0).map(x => {
-      const rows = {}, days = {};
+      const rows = {}, days = {}, ot = {}, units = {};
       att.filter(a => a.site === x.id).forEach(a => {
         const k = a.worker + '|' + a.cat;
-        const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, total: 0 });
+        const r = rows[k] || (rows[k] = { name: (workers[a.worker] || {}).name || '', cat: a.cat, marks: {}, ot: {}, total: 0, otTotal: 0 });
         r.marks[a.date] = num_(a.p); r.total += num_(a.p);
+        if (num_(a.ot)) { r.ot[a.date] = num_(a.ot); r.otTotal += num_(a.ot); }
         days[a.cat] = (days[a.cat] || 0) + num_(a.p);
+        ot[a.cat] = (ot[a.cat] || 0) + num_(a.ot);
+        units[a.cat] = (units[a.cat] || 0) + units_(a);
       });
-      const lines = CATS.filter(c => days[c]).map(c => {
+      const lines = CATS.filter(c => units[c]).map(c => {
         const rate = num_(types[c] === 'U' ? x.unskilled : x.skilled);
-        return { cat: c, type: types[c], days: days[c], rate: rate, amount: money_(days[c] * rate) };
+        return { cat: c, type: types[c], days: days[c], ot: ot[c], rate: rate, amount: money_(units[c] * rate) };
       });
       return { id: x.id, name: x.name, client: x.client, lines: lines, total: money_(sum_(lines, l => l.amount)), rows: Object.keys(rows).map(k => rows[k]).sort((a, b) => a.name < b.name ? -1 : 1) };
     });
@@ -295,10 +312,11 @@ const ACTIONS = {
     owner_(u);
     const types = {};
     CATS.forEach(c => { types[c] = d.types && d.types[c] === 'U' ? 'U' : 'S'; });
-    const gst = num_(d.gst), days = num_(d.editDays);
+    const gst = num_(d.gst), days = num_(d.editDays), hours = num_(d.dayHours || 8);
+    if (!(hours >= 4 && hours <= 16)) throw new Error('एक हाज़िरी के घंटे 4 से 16 के बीच रखें');
     if (!(gst >= 0 && gst <= 50)) throw new Error('GST गलत है');
     if (!(days >= 0 && days <= 60)) throw new Error('दिन 0 से 60 के बीच रखें');
-    const v = { company: text_(d.company, 100), address: text_(d.address, 200), gstin: text_(d.gstin, 20), gst: gst, editDays: Math.floor(days), types: JSON.stringify(types) };
+    const v = { company: text_(d.company, 100), address: text_(d.address, 200), gstin: text_(d.gstin, 20), gst: gst, editDays: Math.floor(days), dayHours: hours, types: JSON.stringify(types) };
     put_('Settings', Object.keys(v).map(k => ({ id: k, value: v[k] })));
     return ACTIONS.boot(u);
   }
@@ -418,9 +436,12 @@ function settings_() {
   read_('Settings').forEach(r => { s[r.id] = r.value; });
   return s;
 }
+/* ओवरटाइम के घंटे ÷ एक हाज़िरी के घंटे = हाज़िरी का हिस्सा */
+function units_(a) { return num_(a.p) + num_(a.ot) / (num_(a.hrs) || 8); }
+function pay1_(a) { return units_(a) * num_(a.wage); }
 function balances_(att, pay) {
   const o = {};
-  att.forEach(a => { o[a.worker] = (o[a.worker] || 0) + num_(a.p) * num_(a.wage); });
+  att.forEach(a => { o[a.worker] = (o[a.worker] || 0) + pay1_(a); });
   pay.forEach(p => { o[p.worker] = (o[p.worker] || 0) - num_(p.amount); });
   return o;
 }

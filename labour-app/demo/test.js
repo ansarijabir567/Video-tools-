@@ -21,13 +21,13 @@ assert(Math.abs(d.overview[0].dist - 111) < 2);
 // दोबारा सेव करने से दोगुना नहीं होता
 d = go('saveDay', s, { date: t, site: A, rows: [{ id: H, p: '1', adv: '900' }] }); assert.equal(d.rows[0].bal, -200);
 go('addPayment', s, { id: 'abcdef1234', worker: H, date: t, amount: 50 }); go('addPayment', s, { id: 'abcdef1234', worker: H, date: t, amount: 50 });
-let l = go('ledger', s, { from: t, to: t }); assert.equal(l.length, 1);
-assert.deepEqual([l[0].prev, l[0].earned, l[0].paid, l[0].bal], [200, 500, 950, -250]);
-go('deletePayment', s, { id: 'abcdef1234' }); assert.equal(go('ledger', s, { from: t, to: t })[0].bal, -200);
+let l = go('ledger', s, { from: t, to: t }); assert.equal(l.rows.length, 1);
+assert.deepEqual([l.rows[0].prev, l.rows[0].earned, l.rows[0].paid, l.rows[0].bal], [200, 500, 950, -250]);
+go('deletePayment', s, { id: 'abcdef1234' }); assert.equal(go('ledger', s, { from: t, to: t }).rows[0].bal, -200);
 // मज़दूरी बदलने पर पुराना हिसाब नहीं बदलता, जब तक तारीख न दी जाए
 const w = { id: H, name: 'H', cat: 'helper', wage: 600, site: A, opening: -100, active: true };
-go('saveWorker', o, w); assert.equal(go('ledger', o, { from: t, to: t, site: A })[0].earned, 500);
-go('saveWorker', o, Object.assign({ wageFrom: t }, w)); assert.equal(go('ledger', o, { from: t, to: t, site: A })[0].earned, 600);
+go('saveWorker', o, w); assert.equal(go('ledger', o, { from: t, to: t, site: A }).rows[0].earned, 500);
+go('saveWorker', o, Object.assign({ wageFrom: t }, w)); assert.equal(go('ledger', o, { from: t, to: t, site: A }).rows[0].earned, 600);
 // अनुमति
 no('day', s, { date: t, site: B }, /आपके पास नहीं/); no('saveDay', s, { date: t, site: B, rows: [] }, /आपके पास नहीं/);
 no('card', s, { worker: M, from: t, to: t }, /आपकी साइट/); no('bill', s, { from: t, to: t, sites: [A] }, /मालिक/);
@@ -44,6 +44,17 @@ q.sites = [A, B]; const bill = go('bill', o, q); assert.deepEqual([bill.sub, bil
 no('saveBill', o, Object.assign({ no: '1', total: 5 }, q), /बदल गया/);
 go('saveBill', o, Object.assign({ no: '1', total: bill.total }, q)); no('saveBill', o, Object.assign({ no: '1', total: bill.total }, q), /पहले से/);
 go('saveSite', o, { id: A, name: 'A', skilled: 1, unskilled: 1, active: true }); assert.equal(go('bills', o)[0].data.total, 3422); assert.deepEqual(go('bill', o, q).overlap, ['1']);
+// ओवरटाइम: 4 घंटे = आधी हाज़िरी, लेबर के हिसाब और बिल दोनों में; घंटे बाद में बदलें तो पुराना हिसाब वही
+go('saveSite', o, { id: A, name: 'A', skilled: 900, unskilled: 700, active: true });
+const e0 = go('ledger', o, { from: t, to: t }), b0 = go('bill', o, { from: t, to: t, sites: [A] }).sub;
+go('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: '4' }] });
+go('saveSettings', o, { gst: 0, editDays: 3, dayHours: 10, types: { helper: 'U' } });
+const e1 = go('ledger', o, { from: t, to: t }), of = (e, i) => e.sites.find(x => x.id === i);
+assert.equal(e1.rows[0].earned - e0.rows[0].earned, 300); assert.equal(of(e1, A).earned - of(e0, A).earned, 300); assert.equal(of(e1, A).ot, 4);
+assert.equal(e1.rows.reduce((q, r) => q + r.earned, 0), e1.sites.reduce((q, r) => q + r.earned, 0));
+assert.equal(go('bill', o, { from: t, to: t, sites: [A] }).sub - b0, 350); assert.equal(go('day', s, { date: t, site: A }).rows[0].p, '1');
+assert.equal(go('ledger', s, { from: t, to: t }).sites.length, 1);
+no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: '20' }] }, /16 घंटे/); no('saveDay', s, { date: t, site: A, rows: [{ id: H, ot: 'x' }] }, /16 घंटे/);
 // PIN बदलने पर पुराना लॉगिन बंद, 5 गलत PIN पर ताला
 go('saveUser', o, { id: go('boot', o).users[1].id, name: 'Sup', pin: '333333', role: 'supervisor', sites: [A], active: true }); no('boot', s, {}, /LOGIN/);
 for (let i = 0; i < 5; i++) no('login', '', { name: 'Sup', pin: '0' }, /गलत है/); no('login', '', { name: 'Sup', pin: '333333' }, /15 मिनट/);
