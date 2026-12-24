@@ -457,7 +457,7 @@ const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, war
 // ---- split-screen B-roll panel (fills the top while the video slides down; never covers the face) ----
 export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg?: [string, string]; title?: string; titleAt?: number;
   hero?: {e: string; motion?: 'pat' | 'shake' | 'float' | 'pulse' | 'swing' | 'buzz'; at?: number; y?: number; size?: number};
-  items?: {at: number; e: string; t: string}[];
+  items?: {at: number; e: string; t: string; hi?: number}[];   // hi: moment the card is talked about (it lights up)
   days?: {at: number; n: string; t: string; c?: string}[];
   meter?: {at: number; d: number; from: number; to: number; label: string; c: string; e0: string; e1: string};
   sky?: {at: number; d: number};                     // night -> morning
@@ -541,9 +541,14 @@ const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
           <div style={{fontSize: 44, fontWeight: 800, color: '#fff', textShadow: '0 3px 10px rgba(0,0,0,.5)'}}>{o.strike.t}</div></div>;
       })() : null}
       {o.items ? <div style={{position: 'absolute', left: 30, right: 30, top: o.days || o.hero ? 640 : 300, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 22}}>
-        {o.items.map((it, i) => { const k = pop(it.at); return (
+        {o.items.map((it, i) => { const k = pop(it.at);
+          const lit = it.hi === undefined ? 1 : interpolate(t, [T(it.hi) - 0.1, T(it.hi) + 0.15], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+          const bump = it.hi === undefined ? 0 : Math.max(0, 1 - Math.abs(t - T(it.hi) - 0.15) / 0.35);
+          return (
           <div key={i} style={{width: o.items!.length > 3 ? 238 : 300, padding: '26px 8px', borderRadius: 30, background: 'rgba(255,255,255,.95)', textAlign: 'center',
-            boxShadow: '0 12px 28px rgba(0,0,0,.35)', opacity: Math.min(1, k * 1.5), transform: `translateY(${(1 - k) * 80}px) scale(${0.6 + 0.4 * k})`}}>
+            boxShadow: lit > 0.5 && it.hi !== undefined ? '0 0 0 6px #FFE14D, 0 12px 28px rgba(0,0,0,.35)' : '0 12px 28px rgba(0,0,0,.35)',
+            opacity: Math.min(1, k * 1.5) * (0.55 + 0.45 * lit), filter: `grayscale(${(1 - lit) * 0.7})`,
+            transform: `translateY(${(1 - k) * 80}px) scale(${(0.6 + 0.4 * k) * (1 + bump * 0.12)})`}}>
             <div style={{fontSize: 120, lineHeight: 1.1}}>{it.e}</div>
             <div style={{fontSize: 40, fontWeight: 800, color: '#222', marginTop: 6}}>{it.t}</div></div>); })}
       </div> : null}
