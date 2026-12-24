@@ -15,8 +15,8 @@ ap.add_argument("--clear", action="store_true", help="de-boom a deep voice on a 
 a = ap.parse_args()
 
 pre = (f"highpass=f=80,arnndn=m='{a.rnnoise}':mix=0.9," if a.rnnoise else "")
-pre += ("highpass=f=85:poles=2,equalizer=f=140:t=q:w=1.2:g=-3,equalizer=f=250:t=q:w=1.0:g=-3.5,equalizer=f=450:t=q:w=1.2:g=-1.5,"
-        "equalizer=f=3000:t=q:w=1.0:g=3.5,equalizer=f=5000:t=q:w=1.2:g=2,highshelf=f=8000:g=2," if a.clear else "")
+pre += ("highpass=f=100:poles=2,equalizer=f=130:t=q:w=1.2:g=-4.5,equalizer=f=240:t=q:w=1.0:g=-5,equalizer=f=420:t=q:w=1.2:g=-2,"
+        "equalizer=f=2800:t=q:w=1.0:g=3,equalizer=f=5000:t=q:w=1.4:g=1.5,highshelf=f=9000:g=1,deesser=i=0.3," if a.clear else "")
 pre += ("equalizer=f=300:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1.4:g=3.5,equalizer=f=7500:t=q:w=2:g=-1.5," if a.presence else "")
 chain = (pre + "highpass=f=80,afftdn=nf=-30:tn=1,"
          "acompressor=threshold=-28dB:ratio=5:attack=5:release=180:knee=8:makeup=8,"
