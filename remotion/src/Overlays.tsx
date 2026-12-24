@@ -466,7 +466,7 @@ export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg
 const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
   const {local, fps, t, visible} = useLife(o.at, o.dur);
   if (!visible) return null;
-  const H = o.h ?? 900;
+  const H = o.h ?? 860;
   const inK = spring({frame: local, fps, config: {damping: 16, stiffness: 120}});
   // ride with the split: while the video slides back up, the panel's bottom stays below the video's top edge (no black gap)
   const y = Math.min(-H * (1 - inK), ((o.splitK ?? 1) - 1) * H);
