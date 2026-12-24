@@ -160,11 +160,11 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
     return interpolate(gap, [0, 0.5], [duck, vol], {extrapolateRight: 'clamp'});
   };
 
-  let shift = 0;
+  let shift = 0, splitK = 0;
   for (const sp of p.splits ?? []) {
     const k = interpolate(now, [sp.at, sp.at + 0.4, sp.at + sp.dur - 0.4, sp.at + sp.dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
       easing: Easing.inOut(Easing.cubic)});
-    shift = Math.max(shift, k * (sp.shift ?? 420));
+    shift = Math.max(shift, k * (sp.shift ?? 420)); splitK = Math.max(splitK, k);
   }
   const keyWordTimes = p.phrases.flatMap((ph) => toWords(ph, p.keywords)).filter((w) => w.key).map((w) => w.start);
 
@@ -174,7 +174,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         filter: p.videoBlur && now >= p.videoBlur.at ? `blur(${Math.min(1, (now - p.videoBlur.at) / p.videoBlur.ramp) * p.videoBlur.amount}px)` : undefined}}>
         <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
       </AbsoluteFill>
-      {p.overlays ? <Overlays items={p.overlays} /> : null}
+      {p.overlays ? <Overlays items={p.overlays} splitK={splitK} /> : null}
       {(p.sfxEvents ?? []).map((e, i) => (
         <Sequence key={`e${i}`} from={f(e.at)} durationInFrames={f(3)}>
           <Audio src={staticFile(e.file)} volume={e.volume ?? 0.3} />

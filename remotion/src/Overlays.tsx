@@ -463,13 +463,13 @@ export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg
   sky?: {at: number; d: number};                     // night -> morning
   strike?: {at: number; e: string; t: string};       // item crossed out (e.g. no alarm)
   puppet?: boolean; off?: {at: number}; chains?: {at: number}; tag?: {at: number; t: string; c?: string}};
-const Panel: React.FC<PanelProps> = (o) => {
-  const {local, end, fps, t, visible} = useLife(o.at, o.dur);
+const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
+  const {local, fps, t, visible} = useLife(o.at, o.dur);
   if (!visible) return null;
   const H = o.h ?? 900;
   const inK = spring({frame: local, fps, config: {damping: 16, stiffness: 120}});
-  const outK = interpolate(local, [end - 12, end], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic)});
-  const y = -H * (1 - inK) - H * outK;
+  // ride with the split: while the video slides back up, the panel's bottom stays below the video's top edge (no black gap)
+  const y = Math.min(-H * (1 - inK), ((o.splitK ?? 1) - 1) * H);
   const T = (x: number) => x - o.at;      // absolute -> local seconds
   const pop = (at: number, damp = 11) => spring({frame: local - Math.round(T(at) * fps), fps, config: {damping: damp, stiffness: 170}});
   const [c1, c2] = o.bg ?? ['#1b2a4a', '#3a1c5c'];
@@ -585,7 +585,7 @@ const BreakChains: React.FC<{k: number}> = ({k}) => (
       filter: `drop-shadow(0 0 ${k * 40}px #ffe14d)`}}>{k > 0.5 ? '🕊️' : '📱'}</div>
   </div>);
 
-export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
+export const Overlays: React.FC<{items: Overlay[]; splitK?: number}> = ({items, splitK}) => (
   <>
     {items.map((o, i) => {
       switch (o.type) {
@@ -610,7 +610,7 @@ export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
         case 'screentime': return <ScreenTime key={i} {...o} />;
         case 'chains': return <Chains key={i} {...o} />;
         case 'leak': return <Leak key={i} {...o} />;
-        case 'panel': return <Panel key={i} {...o} />;
+        case 'panel': return <Panel key={i} {...o} splitK={splitK} />;
       }
     })}
   </>
