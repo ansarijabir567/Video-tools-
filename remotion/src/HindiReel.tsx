@@ -35,7 +35,8 @@ export type ReelProps = {
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   keywordColors?: Record<string, string>;
-  captionStyle?: 'pop' | 'smooth'; // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
+  captionStyle?: 'pop' | 'smooth' | 'simple'; // 'simple': one plain line, white with a thin dark edge, quick fade (looks hand-made)
+  splits?: {at: number; dur: number; shift?: number}[]; // split screen: the video slides down by `shift` px, a B-roll panel fills the top // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
   keywordPops?: boolean;    // pop sound on keywords (default true)
@@ -71,7 +72,7 @@ const OUTLINE = [...Array(16)].map((_, i) => {
 }).join(',') + ', 0 10px 24px rgba(0,0,0,0.55)';
 
 type Style = {font: string; top: number; bottom: number; size: number; weight: number; highlight: string; keyword?: string; kwColors?: Record<string, string>;
-  smooth?: boolean};
+  smooth?: boolean; simple?: boolean};
 // thin, soft outline for the 'smooth' caption style
 const SOFT = [...Array(12)].map((_, i) => {
   const a = (i / 12) * Math.PI * 2;
@@ -88,6 +89,20 @@ const Caption: React.FC<{phrase: Phrase; keywords: string[]; st: Style}> = ({phr
   const words = toWords(phrase, keywords);
   const enter = spring({frame: frame - Math.round(phrase.start * fps), fps, config: {damping: 14}});
   const exit = interpolate(t, [phrase.end - 0.12, phrase.end + 0.08], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  if (st.simple) {
+    const a = interpolate(t, [phrase.start - 0.05, phrase.start + 0.08, phrase.end - 0.06, phrase.end + 0.06], [0, 1, 1, 0],
+      {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+    const len = [...phrase.text].length; const fs = Math.min(size, Math.round(size * 24 / Math.max(24, len)));
+    return (
+      <div style={{position: 'absolute', left: 40, right: 40, top, height: size * 1.5, display: 'flex', justifyContent: 'center', alignItems: 'center', opacity: a}}>
+        <span style={{fontFamily: font, fontWeight: weight, fontSize: fs, color: '#fff', whiteSpace: 'nowrap', lineHeight: 1.2,
+          textShadow: SOFT}}>{words.map((w, i) => {
+            const own = w.kw && kwColors ? kwColors[w.kw] : undefined;
+            return <span key={i} style={{color: own ?? '#fff'}}>{w.text}{i < words.length - 1 ? ' ' : ''}</span>;
+          })}</span>
+      </div>
+    );
+  }
   if (smooth) {
     const ease = Easing.out(Easing.cubic);
     const out = interpolate(t, [phrase.end - 0.15, phrase.end + 0.05], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
@@ -145,11 +160,17 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
     return interpolate(gap, [0, 0.5], [duck, vol], {extrapolateRight: 'clamp'});
   };
 
+  let shift = 0;
+  for (const sp of p.splits ?? []) {
+    const k = interpolate(now, [sp.at, sp.at + 0.4, sp.at + sp.dur - 0.4, sp.at + sp.dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
+      easing: Easing.inOut(Easing.cubic)});
+    shift = Math.max(shift, k * (sp.shift ?? 420));
+  }
   const keyWordTimes = p.phrases.flatMap((ph) => toWords(ph, p.keywords)).filter((w) => w.key).map((w) => w.start);
 
   return (
     <AbsoluteFill style={{backgroundColor: 'black'}}>
-      <AbsoluteFill style={{transform: punchTransform(p.punches ?? [], now, p.pushins ?? []),
+      <AbsoluteFill style={{transform: `translateY(${shift}px) ` + punchTransform(p.punches ?? [], now, p.pushins ?? []),
         filter: p.videoBlur && now >= p.videoBlur.at ? `blur(${Math.min(1, (now - p.videoBlur.at) / p.videoBlur.ramp) * p.videoBlur.amount}px)` : undefined}}>
         <OffthreadVideo src={staticFile(p.video)} muted={Boolean(p.voice)} />
       </AbsoluteFill>
@@ -198,7 +219,7 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
         <Caption key={ph.start} phrase={ph} keywords={p.keywords} st={{
           font: p.captionFont ?? '"Noto Sans", "Noto Sans Devanagari", sans-serif',
           top: p.captionTop ?? 1300, bottom: p.captionBottom ?? 280, size: p.captionSize ?? 80,
-          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor, kwColors: p.keywordColors, smooth: p.captionStyle === 'smooth'}} />
+          weight: p.captionWeight ?? 700, highlight: p.highlightColor ?? '#FFE14D', keyword: p.keywordColor, kwColors: p.keywordColors, smooth: p.captionStyle === 'smooth', simple: p.captionStyle === 'simple'}} />
       ))}
     </AbsoluteFill>
   );

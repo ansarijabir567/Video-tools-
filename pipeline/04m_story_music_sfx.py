@@ -4,7 +4,7 @@ Music:  playful part (the cheerful loop from 04_make_music_sfx.py) up to --switc
         a short silence (--gap), then a serious part: slow Am-F-C-G piano + warm pad at 72 BPM,
         with a gentle lift (soft kick + higher arpeggio) from --lift to the end (CTA).
 SFX:    clap, applause, sparkle, tick, alarm, heart, swish, boom, ding, riser, scratch, rewind, chime (+ whoosh/pop/shutter from step 4).
-Usage:  04m_story_music_sfx.py OUT_DIR DURATION --switch 66.4 [--gap 0.6] [--lift 91.3]
+Usage:  04m_story_music_sfx.py OUT_DIR DURATION --switch 66.4 [--gap 0.6] [--lift 91.3]   (--switch 0 --gap 0: serious part only)
 Writes OUT_DIR/music.wav (48 kHz stereo 16-bit) and the SFX wavs.
 """
 import argparse, os, subprocess, sys, wave
@@ -42,12 +42,13 @@ def lowpass(x, cutoff):
 
 # ---------- playful part: reuse step 4's loop (also writes whoosh/pop/shutter) ----------
 here = os.path.dirname(os.path.abspath(__file__))
-subprocess.run([sys.executable, f"{here}/04_make_music_sfx.py", a.out, str(a.switch - a.gap + 0.8)], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([sys.executable, f"{here}/04_make_music_sfx.py", a.out, str(max(3.0, a.switch - a.gap + 0.8))], check=True, stdout=subprocess.DEVNULL)
 play = read(f"{a.out}/music.wav")
 N = int(a.duration * SR); music = np.zeros((2, N))
-cut = int((a.switch - a.gap) * SR); play = play[:, :cut].copy()
+cut = max(int(SR), int((a.switch - a.gap) * SR)); play = play[:, :cut].copy()
 f = int(0.8 * SR); play[:, -f:] *= np.linspace(1, 0, f) ** 2
-music[:, :play.shape[1]] += play / (np.max(np.abs(play)) + 1e-9)
+if a.switch - a.gap > 1.0:   # --switch 0: no playful part, the serious part runs from the start
+    music[:, :play.shape[1]] += play / (np.max(np.abs(play)) + 1e-9)
 
 # ---------- serious part ----------
 beat = 60 / 72; bar = 4 * beat

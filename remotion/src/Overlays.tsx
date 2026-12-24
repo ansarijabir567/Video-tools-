@@ -23,6 +23,7 @@ export type Overlay =
   | {type: 'screentime'; at: number; dur: number; keys: [number, number][]}   // [time, minutes]
   | {type: 'chains'; at: number; dur: number}
   | {type: 'leak'; at: number; dur: number; warm?: boolean}
+  | PanelProps
   | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
 const FONT = 'Poppins, "Noto Sans Devanagari", "Noto Color Emoji", sans-serif';
@@ -452,6 +453,138 @@ const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, war
     background: `radial-gradient(ellipse 900px 1400px at ${-200 + k * 1500}px 700px, rgba(${c},0.95), rgba(255,80,80,.35) 40%, transparent 70%)`}} />;
 };
 
+
+// ---- split-screen B-roll panel (fills the top while the video slides down; never covers the face) ----
+export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg?: [string, string]; title?: string; titleAt?: number;
+  hero?: {e: string; motion?: 'pat' | 'shake' | 'float' | 'pulse' | 'swing' | 'buzz'; at?: number; y?: number; size?: number};
+  items?: {at: number; e: string; t: string}[];
+  days?: {at: number; n: string; t: string; c?: string}[];
+  meter?: {at: number; d: number; from: number; to: number; label: string; c: string; e0: string; e1: string};
+  sky?: {at: number; d: number};                     // night -> morning
+  strike?: {at: number; e: string; t: string};       // item crossed out (e.g. no alarm)
+  puppet?: boolean; off?: {at: number}; chains?: {at: number}; tag?: {at: number; t: string; c?: string}};
+const Panel: React.FC<PanelProps> = (o) => {
+  const {local, end, fps, t, visible} = useLife(o.at, o.dur);
+  if (!visible) return null;
+  const H = o.h ?? 900;
+  const inK = spring({frame: local, fps, config: {damping: 16, stiffness: 120}});
+  const outK = interpolate(local, [end - 12, end], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic)});
+  const y = -H * (1 - inK) - H * outK;
+  const T = (x: number) => x - o.at;      // absolute -> local seconds
+  const pop = (at: number, damp = 11) => spring({frame: local - Math.round(T(at) * fps), fps, config: {damping: damp, stiffness: 170}});
+  const [c1, c2] = o.bg ?? ['#1b2a4a', '#3a1c5c'];
+  const skyK = o.sky ? interpolate(t, [T(o.sky.at), T(o.sky.at) + o.sky.d], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)}) : 0;
+  const bg = o.sky ? `linear-gradient(180deg, ${mixc('#0b1030', '#ffb24d', skyK)}, ${mixc('#2a1f5c', '#ffe7a8', skyK)})` : `linear-gradient(165deg, ${c1}, ${c2})`;
+  const hero = o.hero; let hx = 0, hy = 0, hr = 0, hs = 1;
+  if (hero) {
+    const m = hero.motion ?? 'float';
+    if (m === 'float') { hy = Math.sin(t * 2.2) * 14; hr = Math.sin(t * 1.6) * 4; }
+    if (m === 'pulse') hs = 1 + Math.sin(t * 6) * 0.05;
+    if (m === 'shake') { hx = Math.sin(t * 40) * 9; hr = Math.sin(t * 33) * 5; }
+    if (m === 'swing') hr = Math.sin(t * 2.4) * 10;
+    if (m === 'buzz') { const b = (t % 0.9) < 0.35; hx = b ? Math.sin(t * 90) * 10 : 0; hr = b ? Math.sin(t * 70) * 6 : 0; }
+    if (m === 'pat') { hy = Math.abs(Math.sin(t * 7)) * -26; }
+  }
+  const heroIn = hero ? pop(hero.at ?? o.at + 0.15) : 0;
+  return (
+    <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: H, transform: `translateY(${y}px)`, overflow: 'hidden',
+      background: bg, borderBottomLeftRadius: 46, borderBottomRightRadius: 46, boxShadow: '0 14px 40px rgba(0,0,0,.55)', fontFamily: FONT}}>
+      {/* soft light + drifting dust */}
+      <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.16), rgba(255,255,255,0) 60%)'}} />
+      {[...Array(18)].map((_, i) => {
+        const px = random(`px${i}`) * 1080, py = (random(`py${i}`) * H - t * (12 + random(`pv${i}`) * 25)) % H;
+        return <div key={i} style={{position: 'absolute', left: px, top: py < 0 ? py + H : py, width: 6, height: 6, borderRadius: 3,
+          background: 'rgba(255,255,255,.35)', filter: 'blur(1px)'}} />;
+      })}
+      {o.sky ? <>
+        <div style={{position: 'absolute', left: 140, top: 150 + skyK * 600, fontSize: 170, opacity: 1 - skyK}}>🌙</div>
+        <div style={{position: 'absolute', right: 120, top: 760 - skyK * 560, fontSize: 210, filter: `drop-shadow(0 0 ${40 * skyK}px #ffd54f)`}}>☀️</div>
+      </> : null}
+      {o.title ? <div style={{position: 'absolute', top: 70, left: 0, right: 0, textAlign: 'center', fontSize: 66, fontWeight: 800, color: '#fff',
+        textShadow: '0 4px 18px rgba(0,0,0,.5)', opacity: pop(o.titleAt ?? o.at + 0.1, 14), transform: `translateY(${(1 - pop(o.titleAt ?? o.at + 0.1, 14)) * -30}px)`}}>{o.title}</div> : null}
+      {hero ? <div style={{position: 'absolute', left: 0, right: 0, top: (hero.y ?? 400) - (hero.size ?? 280) / 2, textAlign: 'center', fontSize: hero.size ?? 280, lineHeight: 1,
+        transform: `translate(${hx}px, ${hy}px) rotate(${hr}deg) scale(${heroIn * hs})`, filter: 'drop-shadow(0 18px 30px rgba(0,0,0,.45))'}}>{hero.e}</div> : null}
+      {hero?.motion === 'buzz' && (t % 0.9) < 0.35 ? <>
+        <div style={{position: 'absolute', left: 300, top: (hero.y ?? 400) - 60, fontSize: 70, color: '#fff', opacity: .8}}>(</div>
+        <div style={{position: 'absolute', right: 300, top: (hero.y ?? 400) - 60, fontSize: 70, color: '#fff', opacity: .8}}>)</div></> : null}
+      {hero?.motion === 'pat' ? <div style={{position: 'absolute', left: 560, top: (hero.y ?? 400) - 40 + Math.abs(Math.sin(t * 7)) * -50, fontSize: 130,
+        transform: `rotate(${-20 + Math.sin(t * 7) * 10}deg) scale(${heroIn})`}}>🫳</div> : null}
+      {o.puppet ? <Strings t={t} /> : null}
+      {o.off ? <PhoneOff k={interpolate(t, [T(o.off.at), T(o.off.at) + 0.5], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} t={t} /> : null}
+      {o.chains ? <BreakChains k={interpolate(t, [T(o.chains.at), T(o.chains.at) + 0.6], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} /> : null}
+      {o.days ? (() => {
+        const cur = [...o.days].reverse().find((d) => t >= T(d.at)) ?? o.days[0];
+        const k = pop(cur.at, 12);
+        return <div style={{position: 'absolute', left: 340, top: 230, width: 400, height: 430, borderRadius: 34, background: '#fff', overflow: 'hidden',
+          boxShadow: '0 24px 50px rgba(0,0,0,.45)', transform: `perspective(900px) rotateX(${(1 - k) * 80}deg)`, transformOrigin: '50% 0%'}}>
+          <div style={{height: 110, background: cur.c ?? '#E53935', color: '#fff', fontSize: 58, fontWeight: 800, textAlign: 'center', lineHeight: '110px'}}>दिन</div>
+          <div style={{fontSize: 210, fontWeight: 900, color: '#222', textAlign: 'center', lineHeight: '250px'}}>{cur.n}</div>
+          <div style={{position: 'absolute', bottom: 0, left: 0, right: 0, height: 70, textAlign: 'center', fontSize: 46, fontWeight: 800, color: cur.c ?? '#E53935'}}>{cur.t}</div>
+        </div>;
+      })() : null}
+      {o.meter ? (() => {
+        const m = o.meter; const k = interpolate(t, [T(m.at), T(m.at) + m.d], [m.from, m.to], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)});
+        return <div style={{position: 'absolute', left: 110, right: 110, top: 720, opacity: pop(m.at, 14)}}>
+          <div style={{fontSize: 44, fontWeight: 800, color: '#fff', textAlign: 'center', marginBottom: 14, textShadow: '0 3px 10px rgba(0,0,0,.4)'}}>{m.label}</div>
+          <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
+            <span style={{fontSize: 64}}>{m.e0}</span>
+            <div style={{flex: 1, height: 38, borderRadius: 19, background: 'rgba(255,255,255,.25)', overflow: 'hidden'}}>
+              <div style={{width: `${k * 100}%`, height: '100%', borderRadius: 19, background: m.c, boxShadow: `0 0 24px ${m.c}`}} /></div>
+            <span style={{fontSize: 64}}>{m.e1}</span></div></div>;
+      })() : null}
+      {o.strike ? (() => {
+        const k = interpolate(t, [T(o.strike.at), T(o.strike.at) + 0.35], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+        const a = pop(o.strike.at - 0.5);
+        return <div style={{position: 'absolute', left: 90, top: 300, width: 300, textAlign: 'center', transform: `scale(${a})`}}>
+          <div style={{fontSize: 170, position: 'relative'}}>{o.strike.e}
+            <div style={{position: 'absolute', left: 20, top: 95, height: 16, width: 260 * k, background: '#FF3B3B', borderRadius: 8, transform: 'rotate(-30deg)', transformOrigin: '0 50%', boxShadow: '0 0 12px #f00'}} /></div>
+          <div style={{fontSize: 44, fontWeight: 800, color: '#fff', textShadow: '0 3px 10px rgba(0,0,0,.5)'}}>{o.strike.t}</div></div>;
+      })() : null}
+      {o.items ? <div style={{position: 'absolute', left: 30, right: 30, top: o.days || o.hero ? 640 : 300, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 22}}>
+        {o.items.map((it, i) => { const k = pop(it.at); return (
+          <div key={i} style={{width: o.items!.length > 3 ? 238 : 300, padding: '26px 8px', borderRadius: 30, background: 'rgba(255,255,255,.95)', textAlign: 'center',
+            boxShadow: '0 12px 28px rgba(0,0,0,.35)', opacity: Math.min(1, k * 1.5), transform: `translateY(${(1 - k) * 80}px) scale(${0.6 + 0.4 * k})`}}>
+            <div style={{fontSize: 120, lineHeight: 1.1}}>{it.e}</div>
+            <div style={{fontSize: 40, fontWeight: 800, color: '#222', marginTop: 6}}>{it.t}</div></div>); })}
+      </div> : null}
+      {o.tag ? <div style={{position: 'absolute', left: 0, right: 0, top: H - 150, textAlign: 'center', opacity: pop(o.tag.at, 14)}}>
+        <span style={{display: 'inline-block', padding: '10px 34px', borderRadius: 40, background: o.tag.c ?? '#FFE14D', color: '#1a1a1a', fontSize: 50, fontWeight: 800,
+          transform: `scale(${pop(o.tag.at)})`, boxShadow: '0 8px 22px rgba(0,0,0,.35)'}}>{o.tag.t}</span></div> : null}
+    </div>
+  );
+};
+const mixc = (a: string, b: string, k: number) => { const h = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const x = h(a), y = h(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
+// phone pulling a little person on strings
+const Strings: React.FC<{t: number}> = ({t}) => {
+  const sw = Math.sin(t * 2.6) * 26, hand = [[-110, 0], [0, -20], [110, 0]];
+  return <svg width={1080} height={900} style={{position: 'absolute', left: 0, top: 0}}>
+    <g transform={`translate(${540 + sw * 0.3}, 250) rotate(${Math.sin(t * 2.6) * 6})`}>
+      <rect x={-120} y={-80} width={240} height={150} rx={28} fill="#111" stroke="#fff" strokeWidth={6} />
+      <rect x={-100} y={-62} width={200} height={114} rx={16} fill="#4f7cff" />
+      <text x={0} y={18} textAnchor="middle" fontSize={56} fill="#fff" fontWeight={800}>📱</text>
+    </g>
+    {hand.map(([dx, dy], i) => <line key={i} x1={540 + dx * 0.9 + sw * 0.3} y1={330} x2={540 + dx + sw} y2={560 + dy + Math.sin(t * 5 + i) * 12}
+      stroke="rgba(255,255,255,.85)" strokeWidth={4} />)}
+    <text x={540 + sw} y={760} textAnchor="middle" fontSize={230} transform={`rotate(${sw * 0.25}, ${540 + sw}, 660)`}>🧍</text>
+  </svg>;
+};
+const PhoneOff: React.FC<{k: number; t: number}> = ({k, t}) => (
+  <div style={{position: 'absolute', left: 390, top: 200, width: 300, height: 560, borderRadius: 50, background: '#111', border: '8px solid #444',
+    boxShadow: '0 24px 50px rgba(0,0,0,.5)', overflow: 'hidden'}}>
+    <div style={{position: 'absolute', inset: 14, borderRadius: 36, background: 'linear-gradient(160deg,#ff6a88,#7b5cff)', transform: `scaleY(${Math.max(0.004, 1 - k)}) scaleX(${k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1})`,
+      opacity: k >= 1 ? 0 : 1}} />
+    <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 120, opacity: k >= 1 ? 1 : 0,
+      transform: `scale(${k >= 1 ? 1 + Math.sin(t * 4) * 0.04 : 0.5})`}}>📵</div>
+  </div>);
+const BreakChains: React.FC<{k: number}> = ({k}) => (
+  <div style={{position: 'absolute', left: 0, right: 0, top: 260, height: 300}}>
+    <div style={{position: 'absolute', left: 60, top: 100, fontSize: 150, transform: `translateX(${-k * 160}px) rotate(${-k * 40}deg)`, opacity: 1 - k * 0.3}}>⛓️</div>
+    <div style={{position: 'absolute', right: 60, top: 100, fontSize: 150, transform: `translateX(${k * 160}px) rotate(${k * 40}deg)`, opacity: 1 - k * 0.3}}>⛓️</div>
+    <div style={{position: 'absolute', left: 0, right: 0, top: 60, textAlign: 'center', fontSize: 220, transform: `scale(${1 + k * 0.15})`,
+      filter: `drop-shadow(0 0 ${k * 40}px #ffe14d)`}}>{k > 0.5 ? '🕊️' : '📱'}</div>
+  </div>);
+
 export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
   <>
     {items.map((o, i) => {
@@ -477,6 +610,7 @@ export const Overlays: React.FC<{items: Overlay[]}> = ({items}) => (
         case 'screentime': return <ScreenTime key={i} {...o} />;
         case 'chains': return <Chains key={i} {...o} />;
         case 'leak': return <Leak key={i} {...o} />;
+        case 'panel': return <Panel key={i} {...o} />;
       }
     })}
   </>
