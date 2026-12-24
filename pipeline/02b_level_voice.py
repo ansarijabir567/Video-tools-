@@ -3,15 +3,20 @@
   highpass 80 Hz (rumble) -> FFT denoise (room hiss) -> compressor 5:1 (tames shouts)
   -> dynaudnorm (smooth gain riding so quiet words come up) -> limiter -> one measured fixed gain to -16 LUFS + peak limiter.
   --rnnoise MODEL.rnnn: AI denoise first (FFmpeg arnndn; models: github.com/richardpl/arnndn-models, e.g. sh.rnnn),
-    plus --presence: cut room boxiness (300 Hz) and lift clarity (3 kHz) for far-away / muffled phone recordings.
+    plus --presence: cut room boxiness (300 Hz) and lift clarity (3 kHz) for far-away / muffled phone recordings,
+    and --clear: take the heavy bass/low-mid weight off a deep voice on a chest mic (with --presence: the house voice preset).
 Usage: 02b_level_voice.py edited.mp4 voice.wav [--target -16] [--rnnoise sh.rnnn] [--presence]"""
 import argparse, json, os, re, subprocess
 ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("out")
 ap.add_argument("--target", type=float, default=-16.0)
 ap.add_argument("--rnnoise", help="arnndn model file")
-ap.add_argument("--presence", action="store_true"); a = ap.parse_args()
+ap.add_argument("--presence", action="store_true")
+ap.add_argument("--clear", action="store_true", help="de-boom a deep voice on a chest mic: less 140-450 Hz weight, more 3-5 kHz clarity (use with --presence)")
+a = ap.parse_args()
 
 pre = (f"highpass=f=80,arnndn=m='{a.rnnoise}':mix=0.9," if a.rnnoise else "")
+pre += ("highpass=f=85:poles=2,equalizer=f=140:t=q:w=1.2:g=-3,equalizer=f=250:t=q:w=1.0:g=-3.5,equalizer=f=450:t=q:w=1.2:g=-1.5,"
+        "equalizer=f=3000:t=q:w=1.0:g=3.5,equalizer=f=5000:t=q:w=1.2:g=2,highshelf=f=8000:g=2," if a.clear else "")
 pre += ("equalizer=f=300:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1.4:g=3.5,equalizer=f=7500:t=q:w=2:g=-1.5," if a.presence else "")
 chain = (pre + "highpass=f=80,afftdn=nf=-30:tn=1,"
          "acompressor=threshold=-28dB:ratio=5:attack=5:release=180:knee=8:makeup=8,"
