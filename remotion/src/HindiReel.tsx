@@ -36,7 +36,7 @@ export type ReelProps = {
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   keywordColors?: Record<string, string>;
   captionStyle?: 'pop' | 'smooth' | 'simple'; // 'simple': one plain line, white with a thin dark edge, quick fade (looks hand-made)
-  splits?: {at: number; dur: number; shift?: number}[]; // split screen: the video slides down by `shift` px, a B-roll panel fills the top // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
+  splits?: {at: number; dur: number; shift?: number; cut?: boolean}[]; // split screen: the video slides down by `shift` px, a B-roll panel fills the top // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
   keywordPops?: boolean;    // pop sound on keywords (default true)
@@ -162,7 +162,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
 
   let shift = 0, splitK = 0;
   for (const sp of p.splits ?? []) {
-    const k = interpolate(now, [sp.at, sp.at + 0.4, sp.at + sp.dur - 0.4, sp.at + sp.dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
+    // same frame window as useLife, so a hard-cut split and its half clip switch together
+    const fr0 = Math.round(now * fps) - Math.round(sp.at * fps);
+    const k = sp.cut ? (fr0 >= 0 && fr0 <= Math.round(sp.dur * fps) ? 1 : 0) : interpolate(now, [sp.at, sp.at + 0.4, sp.at + sp.dur - 0.4, sp.at + sp.dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
       easing: Easing.inOut(Easing.cubic)});
     shift = Math.max(shift, k * (sp.shift ?? 420)); splitK = Math.max(splitK, k);
   }

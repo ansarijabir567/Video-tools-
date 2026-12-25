@@ -24,7 +24,7 @@ export type Overlay =
   | {type: 'screentime'; at: number; dur: number; keys: [number, number][]}   // [time, minutes]
   | {type: 'chains'; at: number; dur: number}
   | {type: 'leak'; at: number; dur: number; warm?: boolean}
-  | {type: 'clip'; at: number; dur: number; src: string; from?: number; zoom?: [number, number]; text?: string; cut?: boolean}   // real footage, full screen (cutaway); cut: hard cuts, no fade
+  | {type: 'clip'; at: number; dur: number; src: string; from?: number; zoom?: [number, number]; text?: string; cut?: boolean; half?: number}   // real footage, full screen (cutaway); cut: hard cuts, no fade; half: only the top `half` px (pair with a `cut` split so the speaker stays visible below)
   | PanelProps
   | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
@@ -457,17 +457,17 @@ const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, war
 
 
 // real footage as a full-screen cutaway: soft 0.15 s fade in/out + slow zoom
-const ClipFull: React.FC<Extract<Overlay, {type: 'clip'}>> = ({at, dur, src, from = 0, zoom = [1.02, 1.1], text, cut}) => {
+const ClipFull: React.FC<Extract<Overlay, {type: 'clip'}>> = ({at, dur, src, from = 0, zoom = [1.02, 1.1], text, cut, half}) => {
   const {visible, t, fps} = useLife(at, dur);
   if (!visible) return null;
   const a = cut ? 1 : interpolate(t, [0, 0.15, dur - 0.15, dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
-    <AbsoluteFill style={{opacity: a, overflow: 'hidden', background: '#000'}}>
+    <AbsoluteFill style={{opacity: a, overflow: 'hidden', background: '#000', ...(half ? {height: half, bottom: 'auto', borderBottom: '6px solid #fff'} : {})}}>
       <Sequence from={Math.round(at * fps)} durationInFrames={Math.round(dur * fps) + 1}>
         <OffthreadVideo src={staticFile(src)} muted startFrom={Math.round(from * fps)}
           style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom[0] + (zoom[1] - zoom[0]) * (t / dur)})`}} />
       </Sequence>
-      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,.35), transparent 25%, transparent 65%, rgba(0,0,0,.55))'}} />
+      {half ? null : <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,.35), transparent 25%, transparent 65%, rgba(0,0,0,.55))'}} />}
       {text ? <div style={{position: 'absolute', top: 190, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 64, color: '#fff',
         textShadow: '0 4px 18px rgba(0,0,0,.8)'}}>{text}</div> : null}
     </AbsoluteFill>
