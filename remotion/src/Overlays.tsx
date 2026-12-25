@@ -24,7 +24,7 @@ export type Overlay =
   | {type: 'screentime'; at: number; dur: number; keys: [number, number][]}   // [time, minutes]
   | {type: 'chains'; at: number; dur: number}
   | {type: 'leak'; at: number; dur: number; warm?: boolean}
-  | {type: 'clip'; at: number; dur: number; src: string; from?: number; zoom?: [number, number]; text?: string}   // real footage, full screen (cutaway)
+  | {type: 'clip'; at: number; dur: number; src: string; from?: number; zoom?: [number, number]; text?: string; cut?: boolean}   // real footage, full screen (cutaway); cut: hard cuts, no fade
   | PanelProps
   | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
@@ -457,10 +457,10 @@ const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, war
 
 
 // real footage as a full-screen cutaway: soft 0.15 s fade in/out + slow zoom
-const ClipFull: React.FC<Extract<Overlay, {type: 'clip'}>> = ({at, dur, src, from = 0, zoom = [1.02, 1.1], text}) => {
+const ClipFull: React.FC<Extract<Overlay, {type: 'clip'}>> = ({at, dur, src, from = 0, zoom = [1.02, 1.1], text, cut}) => {
   const {visible, t, fps} = useLife(at, dur);
   if (!visible) return null;
-  const a = interpolate(t, [0, 0.15, dur - 0.15, dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const a = cut ? 1 : interpolate(t, [0, 0.15, dur - 0.15, dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
     <AbsoluteFill style={{opacity: a, overflow: 'hidden', background: '#000'}}>
       <Sequence from={Math.round(at * fps)} durationInFrames={Math.round(dur * fps) + 1}>
