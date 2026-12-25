@@ -18,6 +18,7 @@ Writes:  edited.mp4 (picture, near-lossless, + the raw voice), voice_raw.wav (ga
 Usage:   02m_multi_edit.py edl.json OUT_DIR
 """
 import json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 edl = json.load(open(sys.argv[1])); out = sys.argv[2]
 os.makedirs(f"{out}/pieces", exist_ok=True)
@@ -27,10 +28,11 @@ SR = 48000
 src = edl["sources"]
 
 def run(cmd): subprocess.run(cmd, check=True)
+jobs = []          # per-segment ffmpeg commands, run a few at a time
 
 def speech_regions(path, a, b, gain):
     """Speech parts of [a, b] in source seconds (silencedetect on a cleaned copy)."""
-    log = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-ss", str(a), "-to", str(b), "-i", path,
+    log = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-ss", str(a), "-to", str(b), "-i", path, "-vn",
                           "-af", f"volume={gain}dB,highpass=f=80,lowpass=f=8000,afftdn=nf=-25,dynaudnorm=f=150:g=15,"
                                  f"silencedetect=noise={edl.get('silence_db', -30)}dB:d={edl.get('min_gap', 0.45)}",
                           "-f", "null", "-"], capture_output=True, text=True).stderr
@@ -84,17 +86,19 @@ for i, g in enumerate(segs):
           f"scale={zw}:{zh}:flags=lanczos,crop={W}:{H},{LOOKS[g['look']]},fps={FPS},"
           + ("reverse," if g.get("reverse") else "") + f"format=yuv420p,setsar=1,trim=end_frame={nf}")
     vp = f"{out}/pieces/v{i:03d}.mkv"
-    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{g['a']:.4f}", "-i", s["path"], "-map", "0:v:0", "-vf", vf, "-an",
+    jobs.append(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{g['a']:.4f}", "-i", s["path"], "-map", "0:v:0", "-vf", vf, "-an",
          "-c:v", "libx264", "-preset", "fast", "-crf", "8", "-g", str(FPS), vp])
     ap = f"{out}/pieces/a{i:03d}.wav"
     if g["speed"] == g.get("tempo", 1.0) and not g.get("freeze") and not g.get("reverse"):
         tp = f"atempo={g['tempo']}," if g.get("tempo", 1.0) != 1.0 else ""
-        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(g["a"]), "-t", f"{(g['b'] - g['a']):.4f}", "-i", s["path"], "-map", "0:a:0",
+        jobs.append(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(g["a"]), "-t", f"{(g['b'] - g['a']):.4f}", "-i", s["path"], "-map", "0:a:0",
              "-af", f"volume={s.get('gain_db', 0)}dB,{tp}apad,atrim=end={dur:.4f},afade=t=in:d=0.015,afade=t=out:st={max(0, dur-0.02):.4f}:d=0.02",
              "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s24le", ap])
     else:   # fast-forward / freeze / reverse: no voice (music + SFX carry it)
-        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", f"{dur:.4f}",
+        jobs.append(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", f"{dur:.4f}",
              "-c:a", "pcm_s24le", ap])
+
+with ThreadPoolExecutor(int(edl.get("jobs", 3))) as ex: list(ex.map(run, jobs))
 
 with open(f"{out}/pieces/v.txt", "w") as f: f.writelines(f"file 'v{i:03d}.mkv'\n" for i in range(len(segs)))
 with open(f"{out}/pieces/a.txt", "w") as f: f.writelines(f"file 'a{i:03d}.wav'\n" for i in range(len(segs)))

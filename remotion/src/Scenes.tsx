@@ -39,19 +39,19 @@ const Train: React.FC<{t: number}> = ({t}) => {
         {[...Array(6)].map((_, w) => <g key={w}><rect x={30 + w * 74} y={552} width={52} height={58} rx={6} fill="#ffe6a3" />
           {(c * 3 + w) % 4 === 1 ? <><circle cx={56 + w * 74} cy={582} r={12} fill="#3b2a33" /><rect x={40 + w * 74} y={594} width={32} height={16} fill="#3b2a33" /></> : null}</g>)}
         {[70, 130, 360, 420].map((w) => <circle key={w} cx={w} cy={700} r={20} fill="#111" stroke="#777" strokeWidth={5} />)}</g>)}</g>
-    <g opacity={ramp(t, 0.3, 0.4)}><Man x={150} y={850} s={0.72} c="#140a1c" /><rect x={196} y={748} width={66} height={92} rx={12} fill="#140a1c" /><rect x={214} y={732} width={30} height={20} rx={8} fill="none" stroke="#140a1c" strokeWidth={7} /></g>
+    <g opacity={ramp(t, 0.3, 0.4)}><Man x={150} y={850} s={0.86} c="#ff8a5c" head="#8d5a3b" /><path d="M112 662 Q114 616 150 616 Q186 616 188 662 Q168 640 112 662" fill="#1a1a1a" /><rect x={212} y={748} width={76} height={100} rx={12} fill="#2a9d8f" /><rect x={233} y={730} width={34} height={22} rx={8} fill="none" stroke="#d9f2ee" strokeWidth={7} /></g>
   </g>;
 };
 
 // clock with racing hands + a year counter
 const Clock: React.FC<{t: number; label?: string}> = ({t, label}) => {
-  const a = t * 300, yrs = Math.min(9, Math.floor(t * 2.6));
-  return <g transform="translate(540,455)">
+  const a = t * 300;
+  return <g transform="translate(540,470) scale(0.82)">
     <circle r={228} fill="rgba(0,0,0,.25)" cy={16} /><circle r={222} fill="#fbf6ea" stroke="#d6a84a" strokeWidth={18} />
     {[...Array(12)].map((_, i) => <rect key={i} x={-5} y={-192} width={10} height={i % 3 ? 20 : 36} rx={5} fill="#5b4a33" transform={`rotate(${i * 30})`} />)}
     <rect x={-9} y={-112} width={18} height={124} rx={9} fill="#222" transform={`rotate(${a / 12 + 40})`} /><rect x={-6} y={-166} width={12} height={184} rx={6} fill="#222" transform={`rotate(${a})`} />
     <circle r={16} fill="#c0392b" />
-    {label !== undefined ? <g transform="translate(0,315)"><rect x={-190} y={-50} width={380} height={84} rx={42} fill="#ffe14d" /><text y={12} textAnchor="middle" fontFamily={F} fontWeight={800} fontSize={50} fill="#1a1a1a">{yrs > 0 ? `${yrs} साल ${label}` : label}</text></g> : null}
+    {label !== undefined ? <g transform="translate(0,315)"><rect x={-245} y={-50} width={490} height={84} rx={42} fill="#ffe14d" /><text y={12} textAnchor="middle" fontFamily={F} fontWeight={800} fontSize={50} fill="#1a1a1a">{label}</text></g> : null}
   </g>;
 };
 
@@ -70,8 +70,8 @@ const Salary: React.FC<{t: number; from: number; to: number; label?: string}> = 
 const Home: React.FC<{t: number; at?: number}> = ({t, at}) => {
   const j = at === undefined ? 0 : ramp(t, at, 0.7);
   return <g>
-    {[...Array(24)].map((_, i) => <circle key={i} cx={random(`hx${i}`) * 1080} cy={180 + random(`hy${i}`) * 260} r={2 + random(`hr${i}`) * 3} fill="#fff" opacity={0.4 + 0.5 * Math.abs(Math.sin(t * 1.5 + i))} />)}
-    <path d="M0 740 Q540 690 1080 740 V860 H0 Z" fill="#16331f" />
+    {[...Array(24)].map((_, i) => <circle key={i} cx={random(`hx${i}`) * 1480 - 200} cy={180 + random(`hy${i}`) * 260} r={2 + random(`hr${i}`) * 3} fill="#fff" opacity={0.4 + 0.5 * Math.abs(Math.sin(t * 1.5 + i))} />)}
+    <path d="M-300 740 Q540 690 1380 740 V860 H-300 Z" fill="#16331f" />
     <path d="M210 420 L540 230 L870 420 Z" fill="#a8462f" /><rect x={260} y={410} width={560} height={340} fill="#e9d3a7" />
     <rect x={300} y={465} width={480} height={285} rx={10} fill="#ffb84d" /><rect x={300} y={465} width={480} height={285} rx={10} fill="#fff1b8" opacity={0.35 + 0.1 * Math.sin(t * 3)} />
     <Man x={385} y={750} s={0.8} c="#6b4a86" head="#8d5a3b" /><Man x={480} y={750} s={0.84} c="#355c7d" head="#8d5a3b" /><Man x={580} y={750} s={0.92} c="#2a6f62" head="#7d4f33" />
@@ -109,7 +109,7 @@ const Jar: React.FC<{t: number}> = ({t}) => {
 };
 
 const Growth: React.FC<{t: number}> = ({t}) => {
-  const H = [90, 150, 215, 300, 420], p = ramp(t, 0.5, 1.5);
+  const H = [90, 150, 215, 300, 420], p = ramp(t, 0.3, 0.8);
   return <g>
     {H.map((h, i) => { const k = back(t, 0.1 + i * 0.16, 0.5); return <rect key={i} x={190 + i * 150} y={740 - h * k} width={100} height={h * k} rx={14} fill={i === 4 ? '#ffe14d' : '#8ff0b5'} opacity={0.95} />; })}
     <line x1={150} x2={930} y1={744} y2={744} stroke="#fff" strokeWidth={7} strokeLinecap="round" />
@@ -120,7 +120,10 @@ const Growth: React.FC<{t: number}> = ({t}) => {
 
 export const Scene: React.FC<{s: SceneProps; t: number; at0: number; H: number}> = ({s, t, at0, H}) => {
   const at = s.at === undefined ? undefined : s.at - at0;
-  return <svg width={1080} height={H} viewBox="0 0 1080 860" preserveAspectRatio="xMidYMax slice" style={{position: 'absolute', left: 0, top: 0}}>
+  // short strips: show the whole subject by widening the view instead of cropping its top
+  const y0 = s.name === 'home' ? 180 : 215, h0 = 795 - y0, w0 = (1080 * h0) / H;
+  const vb = H < 600 ? `${540 - w0 / 2} ${y0} ${w0} ${h0}` : '0 0 1080 860';
+  return <svg width={1080} height={H} viewBox={vb} preserveAspectRatio="xMidYMax slice" style={{position: 'absolute', left: 0, top: 0}}>
     {s.name === 'crowd' ? <Crowd t={t} /> : s.name === 'train' ? <Train t={t} /> : s.name === 'clock' ? <Clock t={t} label={s.label} />
       : s.name === 'salary' ? <Salary t={t} from={s.from ?? 0} to={s.to ?? 15000} label={s.label} /> : s.name === 'home' ? <Home t={t} at={at} />
       : s.name === 'storm' ? <Storm t={t} at={at} /> : s.name === 'jar' ? <Jar t={t} /> : <Growth t={t} />}

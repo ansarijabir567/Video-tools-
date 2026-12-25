@@ -546,7 +546,7 @@ const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
       })() : null}
       {o.meter ? (() => {
         const m = o.meter; const k = interpolate(t, [T(m.at), T(m.at) + m.d], [m.from, m.to], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)});
-        return <div style={{position: 'absolute', left: 110, right: 110, top: 720, opacity: pop(m.at, 14)}}>
+        return <div style={{position: 'absolute', left: 110, right: 110, top: Math.min(720, H - 200), opacity: pop(m.at, 14)}}>
           <div style={{fontSize: 44, fontWeight: 800, color: '#fff', textAlign: 'center', marginBottom: 14, textShadow: '0 3px 10px rgba(0,0,0,.4)'}}>{m.label}</div>
           <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
             <span style={{fontSize: 64}}>{m.e0}</span>
@@ -571,7 +571,7 @@ const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
             boxShadow: lit > 0.5 && it.hi !== undefined ? '0 0 0 6px #FFE14D, 0 12px 28px rgba(0,0,0,.35)' : '0 12px 28px rgba(0,0,0,.35)',
             opacity: Math.min(1, k * 1.5) * (0.55 + 0.45 * lit), filter: `grayscale(${(1 - lit) * 0.7})`,
             transform: `translateY(${(1 - k) * 80}px) scale(${(0.6 + 0.4 * k) * (1 + bump * 0.12)})`}}>
-            <div style={{fontSize: 120, lineHeight: 1.1}}>{it.e}</div>
+            <div style={{fontSize: 120, lineHeight: 1.1, whiteSpace: 'nowrap', ...([...it.e].filter((c) => c.codePointAt(0)! > 0x1f000).length > 1 && !it.e.includes('\u200d') ? {fontSize: 92, lineHeight: '132px'} : {})}}>{it.e}</div>
             <div style={{fontSize: 40, fontWeight: 800, color: '#222', marginTop: 6}}>{it.t}</div></div>); })}
       </div> : null}
       {o.tag ? <div style={{position: 'absolute', left: 0, right: 0, top: H - 150, textAlign: 'center', opacity: pop(o.tag.at, 14)}}>
