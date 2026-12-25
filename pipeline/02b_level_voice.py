@@ -14,6 +14,7 @@ ap.add_argument("--rnnoise", help="arnndn model file")
 ap.add_argument("--presence", action="store_true")
 ap.add_argument("--clear", action="store_true", help="de-boom a deep voice on a chest mic: less 140-450 Hz weight, more 3-5 kHz clarity (use with --presence)")
 ap.add_argument("--natural", action="store_true", help="house voice preset: light RNNoise, mild de-boom, open highs, gentle compression (replaces the chain; needs --rnnoise)")
+ap.add_argument("--crisp", type=float, default=0, help="with --natural: less bass weight and more consonant clarity, for a deep voice on a muffled mic (dB, try 4-7)")
 a = ap.parse_args()
 
 pre = (f"highpass=f=80,arnndn=m='{a.rnnoise}':mix=0.9," if a.rnnoise else "")
@@ -24,9 +25,11 @@ chain = (pre + "highpass=f=80,afftdn=nf=-30:tn=1,"
          "acompressor=threshold=-28dB:ratio=5:attack=5:release=180:knee=8:makeup=8,"
          "dynaudnorm=f=250:g=15:p=0.9:m=10,alimiter=limit=0.89:level=false")
 if a.natural:
-    chain = ((f"highpass=f=80,arnndn=m='{a.rnnoise}':mix=0.55," if a.rnnoise else "") +
+    chain = ((f"highpass=f=80,arnndn=m='{a.rnnoise}':mix={0.8 if a.crisp else 0.55}," if a.rnnoise else "") +
              "highpass=f=90:poles=2,equalizer=f=180:t=q:w=1.0:g=-2.5,equalizer=f=350:t=q:w=1.2:g=-1.5,"
-             "equalizer=f=3500:t=q:w=1.0:g=2.5,highshelf=f=8000:g=2.5,deesser=i=0.2,"
+             "equalizer=f=3500:t=q:w=1.0:g=2.5,highshelf=f=8000:g=2.5," +
+             (f"equalizer=f=130:t=q:w=1.0:g={-0.8 * a.crisp:.1f},equalizer=f=230:t=q:w=1.0:g={-0.8 * a.crisp:.1f},equalizer=f=480:t=q:w=0.9:g={-0.6 * a.crisp:.1f},"
+              f"equalizer=f=2900:t=q:w=1.0:g={0.5 * a.crisp:.1f},equalizer=f=5000:t=q:w=0.9:g={a.crisp:.1f},deesser=i=0.35," if a.crisp else "deesser=i=0.2,") +
              "acompressor=threshold=-24dB:ratio=2.5:attack=12:release=200:knee=6:makeup=4,"
              "dynaudnorm=f=400:g=21:p=0.9:m=4,alimiter=limit=0.89:level=false")
 def run(af, out):
