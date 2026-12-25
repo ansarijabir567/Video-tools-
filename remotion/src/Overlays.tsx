@@ -1,5 +1,6 @@
 import React from 'react';
-import {AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, OffthreadVideo, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {Scene, SceneProps} from './Scenes';
 
 // Motion-graphic B-roll drawn in code (no stock footage, no app logos).
 export type Overlay =
@@ -23,6 +24,7 @@ export type Overlay =
   | {type: 'screentime'; at: number; dur: number; keys: [number, number][]}   // [time, minutes]
   | {type: 'chains'; at: number; dur: number}
   | {type: 'leak'; at: number; dur: number; warm?: boolean}
+  | {type: 'clip'; at: number; dur: number; src: string; from?: number; zoom?: [number, number]; text?: string}   // real footage, full screen (cutaway)
   | PanelProps
   | {type: 'endcard'; at: number; dur: number; head: string; lines: {at: number; text: string}[]; share: {at: number; text: string}; thanks: {at: number; text: string}};
 
@@ -454,6 +456,24 @@ const Leak: React.FC<{at: number; dur: number; warm?: boolean}> = ({at, dur, war
 };
 
 
+// real footage as a full-screen cutaway: soft 0.15 s fade in/out + slow zoom
+const ClipFull: React.FC<Extract<Overlay, {type: 'clip'}>> = ({at, dur, src, from = 0, zoom = [1.02, 1.1], text}) => {
+  const {visible, t, fps} = useLife(at, dur);
+  if (!visible) return null;
+  const a = interpolate(t, [0, 0.15, dur - 0.15, dur], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  return (
+    <AbsoluteFill style={{opacity: a, overflow: 'hidden', background: '#000'}}>
+      <Sequence from={Math.round(at * fps)} durationInFrames={Math.round(dur * fps) + 1}>
+        <OffthreadVideo src={staticFile(src)} muted startFrom={Math.round(from * fps)}
+          style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom[0] + (zoom[1] - zoom[0]) * (t / dur)})`}} />
+      </Sequence>
+      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,.35), transparent 25%, transparent 65%, rgba(0,0,0,.55))'}} />
+      {text ? <div style={{position: 'absolute', top: 190, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 64, color: '#fff',
+        textShadow: '0 4px 18px rgba(0,0,0,.8)'}}>{text}</div> : null}
+    </AbsoluteFill>
+  );
+};
+
 // ---- split-screen B-roll panel (fills the top while the video slides down; never covers the face) ----
 export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg?: [string, string]; title?: string; titleAt?: number;
   hero?: {e: string; motion?: 'pat' | 'shake' | 'float' | 'pulse' | 'swing' | 'buzz'; at?: number; y?: number; size?: number};
@@ -462,6 +482,7 @@ export type PanelProps = {type: 'panel'; at: number; dur: number; h?: number; bg
   meter?: {at: number; d: number; from: number; to: number; label: string; c: string; e0: string; e1: string};
   sky?: {at: number; d: number};                     // night -> morning
   strike?: {at: number; e: string; t: string};       // item crossed out (e.g. no alarm)
+  scene?: SceneProps;                                // illustrated scene (Scenes.tsx)
   puppet?: boolean; off?: {at: number}; chains?: {at: number}; tag?: {at: number; t: string; c?: string}};
 const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
   const {local, fps, t, visible} = useLife(o.at, o.dur);
@@ -500,7 +521,8 @@ const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
         <div style={{position: 'absolute', left: 140, top: 150 + skyK * 600, fontSize: 170, opacity: 1 - skyK}}>🌙</div>
         <div style={{position: 'absolute', right: 120, top: 760 - skyK * 560, fontSize: 210, filter: `drop-shadow(0 0 ${40 * skyK}px #ffd54f)`}}>☀️</div>
       </> : null}
-      {o.title ? <div style={{position: 'absolute', top: 70, left: 0, right: 0, textAlign: 'center', fontSize: 66, fontWeight: 800, color: '#fff',
+      {o.scene ? <Scene s={o.scene} t={t} at0={o.at} H={H} /> : null}
+      {o.title ? <div style={{position: 'absolute', top: H < 600 ? 40 : 70, left: 0, right: 0, textAlign: 'center', fontSize: H < 600 ? 50 : 66, fontWeight: 800, color: '#fff',
         textShadow: '0 4px 18px rgba(0,0,0,.5)', opacity: pop(o.titleAt ?? o.at + 0.1, 14), transform: `translateY(${(1 - pop(o.titleAt ?? o.at + 0.1, 14)) * -30}px)`}}>{o.title}</div> : null}
       {hero ? <div style={{position: 'absolute', left: 0, right: 0, top: (hero.y ?? 400) - (hero.size ?? 280) / 2, textAlign: 'center', fontSize: hero.size ?? 280, lineHeight: 1,
         transform: `translate(${hx}px, ${hy}px) rotate(${hr}deg) scale(${heroIn * hs})`, filter: 'drop-shadow(0 18px 30px rgba(0,0,0,.45))'}}>{hero.e}</div> : null}
@@ -540,7 +562,7 @@ const Panel: React.FC<PanelProps & {splitK?: number}> = (o) => {
             <div style={{position: 'absolute', left: 20, top: 95, height: 16, width: 260 * k, background: '#FF3B3B', borderRadius: 8, transform: 'rotate(-30deg)', transformOrigin: '0 50%', boxShadow: '0 0 12px #f00'}} /></div>
           <div style={{fontSize: 44, fontWeight: 800, color: '#fff', textShadow: '0 3px 10px rgba(0,0,0,.5)'}}>{o.strike.t}</div></div>;
       })() : null}
-      {o.items ? <div style={{position: 'absolute', left: 30, right: 30, top: o.days || o.hero ? 640 : 300, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 22}}>
+      {o.items ? <div style={{position: 'absolute', left: 30, right: 30, top: H < 600 ? 128 : o.days || o.hero ? 640 : 300, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 22}}>
         {o.items.map((it, i) => { const k = pop(it.at);
           const lit = it.hi === undefined ? 1 : interpolate(t, [T(it.hi) - 0.1, T(it.hi) + 0.15], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
           const bump = it.hi === undefined ? 0 : Math.max(0, 1 - Math.abs(t - T(it.hi) - 0.15) / 0.35);
@@ -615,6 +637,7 @@ export const Overlays: React.FC<{items: Overlay[]; splitK?: number}> = ({items, 
         case 'screentime': return <ScreenTime key={i} {...o} />;
         case 'chains': return <Chains key={i} {...o} />;
         case 'leak': return <Leak key={i} {...o} />;
+        case 'clip': return <ClipFull key={i} {...o} />;
         case 'panel': return <Panel key={i} {...o} splitK={splitK} />;
       }
     })}
