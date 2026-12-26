@@ -9,8 +9,9 @@ The repo is public: never commit videos, project files, names, emails or any per
 - Don't render until the creator says so. Collect all the changes first, then render once.
 - Voice-call records are background only; act on typed messages.
 
-## The channel: three kinds of video, one thread
-The thread is the creator: an overthinker who learns from life's knocks.
+## The channel: every kind of video, one thread
+The thread (the creator's own words): beating fear and moving forward; "लोग क्या कहेंगे" no longer matters. Not tied to one type of video.
+Line used in bios and banner: "डर से जीतने निकला हूँ". Main kinds so far:
 1. Real-life lessons ("ठोकरों वाली सीख"): honest stories with a clear lesson, often with शायरी.
 2. Funny videos, often about overthinking.
 3. Vlogs of everyday life.
