@@ -8,9 +8,9 @@ import soundfile as sf
 P = sys.argv[1]; SR = 48000; rng = np.random.default_rng(5)
 tl = json.load(open(f"{P}/timeline.json")); L = {l["id"]: l for l in tl["lines"]}; D = tl["duration"]
 S = lambda i: L[i]["start"]; E = lambda i: L[i]["end"]
-c = {"teeth": E("m2") + .3, "land": E("m2") + .75, "chime1": E("m3") + .12, "chime2": E("m3") + .6, "morph": E("m3") + 1.05,
-     "crash": E("s5") + .55, "step1": E("s5") + 1.05, "step2": E("s5") + 1.35, "step3": E("s5") + 1.65,
-     "slap": E("s6") + .5, "horns": S("p3") + .1, "endcard": E("p3") + .4}
+c = {"back": E("c0") + .05, "teeth": E("m2") + .12, "land": E("m2") + .5, "chime1": E("m3") + .08, "chime2": E("m3") + .42, "morph": E("m3") + .8,
+     "crash": E("s5") + .42, "step1": E("s5") + .72, "step2": E("s5") + .92, "step3": E("s5") + 1.12, "door": E("s5") + 1.25,
+     "slap": E("s6") + .38, "horns": S("p3") + .05, "endcard": E("p3") + .35}
 c = {k: round(v, 3) for k, v in c.items()}; tl["cues"] = c
 json.dump(tl, open(f"{P}/timeline.json", "w"), ensure_ascii=False)
 N = int(D * SR); fx = np.zeros(N + 6 * SR); mu = np.zeros(N + 6 * SR)
@@ -25,7 +25,7 @@ def bell(m, d=2.0, r=2.2): t = T(d); return sum(a*np.sin(2*np.pi*hz(m)*k*t)*np.e
 def thud(f=60, r=9, d=.6): t = T(d); return np.sin(2*np.pi*(f*t + 4*(1 - np.exp(-t*28)))) * np.exp(-t * r)
 
 # sneaky pizzicato bed in A minor; pauses for the scares and the silence before Mummy
-quiet = [(c["chime1"] - .1, S("s0")), (c["crash"] - .05, S("b1") - .1), (c["slap"] - .1, S("m7") - .2), (S("p3") - .5, D)]
+quiet = [(0, c["back"] + .3), (c["chime1"] - .1, S("s0")), (c["crash"] - .05, S("b1") - .1), (c["slap"] - .1, S("m7") - .2), (S("p3") - .5, D)]
 beat = 60 / 116 / 2; riff = [45, 57, 60, 57, 52, 57, 59, 56, 45, 57, 60, 64, 63, 59, 56, 52]; i = 0
 while i * beat < D:
     at = i * beat
@@ -38,8 +38,8 @@ while i * beat < D:
 def thunder(d=2.0): t = T(d); return noise(d, 30, 380) * np.exp(-t * 2.2) * (1 + .6*np.sin(2*np.pi*5*t)) + np.pad(noise(.12, 1500, 9000) * np.exp(-T(.12) * 30), (0, int(d*SR) - int(.12*SR))) * .5
 put(fx, thunder(), 0, .5); put(fx, thunder(), E("d1") - .1, .45)
 # snore in / whistle out, matching the dentures
-for k in range(2):
-    a = E("d2") + .1 + k * .8; t = T(.42)
+for k in range(1):
+    a = E("d2") + .06 + k * .8; t = T(.42)
     put(fx, noise(.42, 90, 700) * (.5 + .5*np.sign(np.sin(2*np.pi*27*t))) * np.sin(np.pi*t/.42), a, .3)
     put(fx, np.sin(2*np.pi*(900*t - 500*t*t)) * np.sin(np.pi*t/.42), a + .4, .07)
 t = T(.45); put(fx, np.sin(2*np.pi*(350*t + 700*t*t)) * np.sin(np.pi*t/.45), c["teeth"], .16)
@@ -47,8 +47,12 @@ for q in (0, .09): put(fx, pluck(88, .15), c["land"] + q, .5)
 put(fx, bell(96, .8, 5), c["land"] + .3, .14)
 put(fx, bell(52), c["chime1"], .42); put(fx, bell(52), c["chime2"], .42)
 t = T(.5); put(fx, noise(.5, 300, 5000) * (t/.5)**2, c["morph"] - .5, .35); put(fx, thud(45, 5, 1.0), c["morph"], .8); put(fx, thunder(1.2), c["morph"], .45)
-t = T(.5); put(fx, np.sin(2*np.pi*(180*t) + 4*np.sin(2*np.pi*9*t)) * np.exp(-t * 6), S("s2") - .3, .25)      # boing: "homework?"
+t = T(.5); put(fx, np.sin(2*np.pi*(180*t) + 4*np.sin(2*np.pi*9*t)) * np.exp(-t * 6), S("s2") - .05, .25)      # boing: "homework?"
 for m, q in ((58, 0), (57, .14), (56, .28), (55, .42)): put(fx, pluck(m, .5), E("s3") + q - .05, .5)            # sad trombone-ish fall
+# cold open: tape rewind, then the story; tiptoe exit, door creak, light swishes on energetic moves
+t = T(.4); put(fx, np.sin(2*np.pi*(1400*t - 1500*t*t) + 3*np.sin(2*np.pi*38*t)) * np.sin(np.pi*t/.4), c["back"], .14); put(fx, noise(.4, 900, 7000) * np.sin(np.pi*T(.4)/.4), c["back"], .22)
+t = T(.45); put(fx, np.sign(np.sin(2*np.pi*(60*t + 70*t*t))) * noise(.45, 300, 2600) * np.sin(np.pi*t/.45), c["door"], .3); put(fx, thud(55, 8), c["door"] + .1, .6)
+for q in (S("s1"), S("m4"), S("m5"), S("s4") - .45, S("s6"), S("b1")): put(fx, noise(.2, 700, 4200) * np.sin(np.pi*T(.2)/.2)**2, q - .1, .16)
 # jar crash, slipper steps
 put(fx, noise(.5, 1800, 11000) * np.exp(-T(.5) * 9), c["crash"], .5); put(fx, thud(80, 14), c["crash"], .7)
 for q, m in enumerate((90, 95, 86, 93, 98)): put(fx, bell(m, .4, 9), c["crash"] + q * .05, .12)
