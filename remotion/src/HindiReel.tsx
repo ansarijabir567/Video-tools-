@@ -1,6 +1,7 @@
 import React from 'react';
 import {loadFont} from '@remotion/fonts';
 import {CallToAction, ctaTapTimes} from './CallToAction';
+import {Watermark} from './Watermark';
 
 // Poppins (SIL Open Font License), loaded from the public dir: fonts/poppins-*.woff2
 for (const w of [700, 800, 900]) {
@@ -32,6 +33,8 @@ export type ReelProps = {
   highlightColor?: string;  // colour of the word being spoken
   keywordColor?: string;    // optional separate colour for keywords (default: none, they are just bigger)
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
+  logo?: string;            // channel logo in the public dir: corner watermark + banner
+  channelName?: string;     // shown in the banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
 };
 
@@ -133,8 +136,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
           <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.cta ?? 0.2} />
         </Sequence>
       ))}
+      {p.logo ? <Watermark logo={p.logo} hide={p.cta} /> : null}
       {p.cta ? <CallToAction start={p.cta.start} duration={p.cta.duration} top={p.cta.top}
-        font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
+        font={p.captionFont ?? 'Poppins, sans-serif'} logo={p.logo} channelName={p.channelName} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (

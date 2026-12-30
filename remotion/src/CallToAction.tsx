@@ -1,5 +1,5 @@
 import React from 'react';
-import {interpolate, spring, useCurrentFrame, useVideoConfig, Easing} from 'remotion';
+import {Img, staticFile, interpolate, spring, useCurrentFrame, useVideoConfig, Easing} from 'remotion';
 
 // Generic icons drawn as SVG (no platform logos).
 const Thumb: React.FC<{c: string}> = ({c}) => (
@@ -14,7 +14,7 @@ const Plus: React.FC<{c: string}> = ({c}) => (
 
 type Btn = {label: string; icon: React.FC<{c: string}>; bg: string; tapAt: number};
 
-export const CallToAction: React.FC<{start: number; duration: number; top: number; font: string}> = ({start, duration, top, font}) => {
+export const CallToAction: React.FC<{start: number; duration: number; top: number; font: string; logo?: string; channelName?: string}> = ({start, duration, top, font, logo, channelName}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const local = frame - Math.round(start * fps);
@@ -34,6 +34,14 @@ export const CallToAction: React.FC<{start: number; duration: number; top: numbe
   return (
     <div style={{position: 'absolute', top, left: 0, right: 0, display: 'flex', flexDirection: 'column',
       alignItems: 'center', transform: `translateY(${y}px)`, opacity: 1 - exit}}>
+      {logo || channelName ? (
+        <div style={{display: 'flex', alignItems: 'center', gap: 20, marginBottom: 24}}>
+          {logo ? <Img src={staticFile(logo)} style={{width: 130, height: 130, borderRadius: 28,
+            border: '4px solid #fff', boxShadow: '0 10px 30px rgba(0,0,0,0.45)'}} /> : null}
+          {channelName ? <span style={{fontFamily: font, fontWeight: 900, fontSize: 54, color: '#fff', whiteSpace: 'nowrap',
+            WebkitTextStroke: '10px #160A2C', paintOrder: 'stroke fill', textShadow: '0 8px 20px rgba(0,0,0,0.5)'}}>{channelName}</span> : null}
+        </div>
+      ) : null}
       <div style={{display: 'flex', gap: 14}}>
         {buttons.map((b, i) => {
           const tf = local - Math.round(b.tapAt * fps);

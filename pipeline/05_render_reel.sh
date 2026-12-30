@@ -9,8 +9,8 @@
 #   MASTER=1 also writes OUTPUT_master.mov: the ProRes HQ picture + uncompressed 24-bit PCM audio.
 set -euo pipefail
 P="$(cd "$1" && pwd)"; OUT="$(realpath -m "$2")"; CAP="${3:-captions.json}"; FONT="${4:-Poppins}"; VBITRATE="${VBITRATE:-12M}"; VMAX="${VMAX:-16M}"
-R=/home/user/video-tools/remotion
-mkdir -p "$P/public/fonts"; cp -u "$R"/fonts/*.woff2 "$P/public/fonts/"; ln -f "$P/edited.mp4" "$P/public/edited.mp4" 2>/dev/null || cp "$P/edited.mp4" "$P/public/edited.mp4"
+R="$(cd "$(dirname "$0")/../remotion" && pwd)"
+mkdir -p "$P/public/fonts" "$P/public/brand"; cp -u "$R"/brand/logo.png "$P/public/brand/"; cp -u "$R"/fonts/*.woff2 "$P/public/fonts/"; ln -f "$P/edited.mp4" "$P/public/edited.mp4" 2>/dev/null || cp "$P/edited.mp4" "$P/public/edited.mp4"
 python3 - "$P" "$CAP" "$FONT" <<'PY'
 import json, os, sys
 P, capfile, font = sys.argv[1:4]
@@ -26,6 +26,8 @@ props = {"video": "edited.mp4", "duration": tl["duration"], "phrases": ph, "keyw
          "captionWeight": 800, "highlightColor": "#FFE14D",
          # Like / Subscribe / Follow banner at the top, in the caption-free stretch (CTA_START env to move it)
          "cta": {"start": float(os.environ.get("CTA_START", 23.0)), "duration": 5.5, "top": 130},
+         # Channel branding: corner watermark + logo and name in the banner
+         "logo": "brand/logo.png", "channelName": os.environ.get("CHANNEL_NAME", "Masti Nagar Animation"),
          "sfxVolume": {"whoosh": 0.15, "pop": 0.3, "shutter": 0.18, "cta": 0.2}}
 json.dump(props, open(f"{P}/props.json", "w"), ensure_ascii=False, indent=1)
 PY
