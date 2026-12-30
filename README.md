@@ -53,3 +53,4 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 - Short pieces: `02_cut_and_transition.py --hard-cut-last 6` turns the last 6 joins into clean cuts (no dissolve, no whoosh).
   Dissolving a punched-in shot into a normal one shows a double image, which looks like a glitch on quick cuts.
   After changing cuts, `remap_captions.py old_timeline.json timeline.json captions*.json` moves caption times to match.
+- Animated episodes: `episodes/` (scripts, channel plan), render with `pipeline/make_episode.sh` (offline Hindi voices: Kokoro, Apache-2.0).
