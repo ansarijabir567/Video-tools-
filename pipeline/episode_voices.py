@@ -13,8 +13,8 @@ ep, out, models = sys.argv[1:4]
 SR, FPS = 48000, 30
 # character -> (voice, speed, pitch in semitones, extra ffmpeg filter)
 CAST = {
-    "dada":    ("hm_psi",   1.08, -1.5, "vibrato=f=6:d=0.12,"),
-    "mastu":   ("hf_beta",  1.12,  4.5, ""),
+    "dada":    ("hm_psi",   1.02, -1.5, "vibrato=f=6:d=0.10,"),
+    "mastu":   ("hf_beta",  1.10,  3.2, ""),
     "shaitan": ("hm_omega", 1.12, -4.0, "aecho=0.8:0.6:28:0.28,bass=g=4,"),
     "mummy":   ("hf_alpha", 1.06, -0.5, ""),
 }

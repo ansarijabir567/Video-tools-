@@ -1,7 +1,8 @@
 import React from 'react';
 import {Composition} from 'remotion';
 import {KineticCaptions, CaptionProps} from './KineticCaptions';
-import {Episode01, EpisodeProps} from './ep01/Episode01';
+import {EpisodeProps, Film} from './ep01/Film';
+import {Sheet} from './ep01/Sheet';
 import {Intro} from './Intro';
 import {HindiReel, ReelProps} from './HindiReel';
 
@@ -45,8 +46,9 @@ export const RemotionRoot: React.FC = () => (
 
   <Composition id="IntroVertical" component={Intro} fps={FPS} width={1080} height={1920} durationInFrames={120} defaultProps={{word: 'ANIMATION'}} />
   <Composition id="IntroWide" component={Intro} fps={FPS} width={1920} height={1080} durationInFrames={120} defaultProps={{word: 'ANIMATION'}} />
-  <Composition id="Episode01" component={Episode01} fps={FPS} width={1080} height={1920} durationInFrames={300}
+  <Composition id="Sheet" component={Sheet} fps={60} width={1800} height={1700} durationInFrames={2} />
+  <Composition id="Episode01" component={Film} fps={60} width={1080} height={1920} durationInFrames={300}
     defaultProps={{duration: 10, title: '', lines: [], cues: {}} as EpisodeProps}
-    calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * FPS)})} />
+    calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * 60)})} />
   </>
 );
