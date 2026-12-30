@@ -3,13 +3,14 @@
 Usage: episode_voices.py EPISODE_DIR OUT_DIR MODEL_DIR
 MODEL_DIR holds kokoro.onnx and voices.bin (github.com/thewh1teagle/kokoro-onnx, release model-files-v1.0).
 Writes OUT_DIR/audio/voice.wav and OUT_DIR/timeline.json: line times plus a mouth-opening value per frame (30 fps).
+With --eleven the lines come from ElevenLabs instead: script.json "eleven" holds the model and cast, each line's "say" the text
+with acting tags. Takes are kept in OUT_DIR/eleven/, so unchanged lines are never paid for twice. Key: ELEVENLABS_API_KEY or a network secret.
 """
-import json, os, subprocess, sys, tempfile, wave
+import hashlib, json, os, subprocess, sys, tempfile, urllib.request
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 
-ep, out, models = sys.argv[1:4]
+ELEVEN = "--eleven" in sys.argv; ep, out, models = [a for a in sys.argv[1:] if a != "--eleven"][:3]
 SR, FPS = 48000, 30
 # character -> (voice, speed, pitch in semitones, extra ffmpeg filter)
 CAST = {
@@ -18,11 +19,36 @@ CAST = {
     "shaitan": ("hm_omega", 1.12, -4.0, "aecho=0.8:0.6:28:0.28,bass=g=4,"),
     "mummy":   ("hf_alpha", 1.06, -0.5, ""),
 }
-k = Kokoro(f"{models}/kokoro.onnx", f"{models}/voices.bin")
+script = json.load(open(f"{ep}/script.json"))
+if not ELEVEN:
+    from kokoro_onnx import Kokoro
+    k = Kokoro(f"{models}/kokoro.onnx", f"{models}/voices.bin")
+
+def eleven(who, text):
+    """One paid take per text and voice, cached. Returns the mp3 path."""
+    e = script["eleven"]; v = e["cast"][who]["voice"]; os.makedirs(f"{out}/eleven", exist_ok=True)
+    p = f"{out}/eleven/{hashlib.sha1(f'{e['model']}|{v}|{text}'.encode()).hexdigest()[:16]}.mp3"
+    if not os.path.exists(p):
+        r = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{v}?output_format=mp3_44100_128", method="POST",
+            data=json.dumps({"text": text, "model_id": e["model"], "language_code": "hi", "voice_settings": {"stability": 0.5}}).encode(),
+            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "placeholder"), "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(r, timeout=90) as a: data = a.read(); print("credits", a.headers.get("character-cost"), text)
+        except urllib.error.HTTPError as x: sys.exit(f"ElevenLabs {x.code}: {x.read().decode()[:400]}")
+        open(p, "wb").write(data)
+    return p
+
+def tighten(x, sr, keep=.16):
+    """Shorten every pause inside a take to `keep` seconds."""
+    h = int(.01 * sr); n = len(x) // h; e = np.sqrt(np.mean(x[:n * h].reshape(n, h) ** 2, 1)); quiet = e < .03 * np.percentile(e, 95); out = []; run = 0
+    for i in range(n):
+        run = run + 1 if quiet[i] else 0
+        if run * .01 <= keep: out.append(x[i * h:(i + 1) * h])
+    y = np.concatenate(out); return y
 
 def speak(who, text):
-    voice, speed, semi, fx = CAST[who]
-    x, sr = k.create(text, voice=voice, speed=speed, lang="hi")
+    if ELEVEN: c = script["eleven"]["cast"][who]; semi, fx = c.get("semi", 0), f'atempo={c.get("tempo", 1)},' + c.get("fx", ""); x, sr = sf.read(eleven(who, text)); x = tighten(x if x.ndim == 1 else x.mean(1), sr)
+    else: voice, speed, semi, fx = CAST[who]; x, sr = k.create(text, voice=voice, speed=speed, lang="hi")
     r = 2 ** (semi / 12)
     with tempfile.TemporaryDirectory() as d:
         sf.write(f"{d}/a.wav", x, sr)
@@ -49,13 +75,14 @@ def laugh(f0, n, size, step):
     out = out[: int((n * step) * SR)]
     return out / np.sqrt(np.mean(out[abs(out) > .1 * abs(out).max()] ** 2)) * .12
 
-s = json.load(open(f"{ep}/script.json")); t = 0.0; items = []; clips = []
+s = script; t = 0.0; items = []; clips = []
 for l in s["lines"]:
+    said = l.get("say", l["text"]) if ELEVEN else l["text"]
     if l["who"] == "both":
-        a, b = speak("mastu", l["text"]), speak("shaitan", l["text"]); y = np.zeros(max(len(a), len(b)))
+        a, b = speak("mastu", said), speak("shaitan", said); y = np.zeros(max(len(a), len(b)))
         y[:len(a)] += a * .8; y[:len(b)] += b * .8
-    elif l.get("laugh"): y = laugh(*l["laugh"])       # [pitch Hz, count, vocal size, seconds per "ha"]
-    else: y = speak(l["who"], l["text"])
+    elif l.get("laugh") and not ELEVEN: y = laugh(*l["laugh"])       # [pitch Hz, count, vocal size, seconds per "ha"]
+    else: y = speak(l["who"], said)
     t += l["gap"]; clips.append((t, y)); d = len(y) / SR
     n = int(np.ceil(d * FPS)); rms = np.array([np.sqrt(np.mean(y[int(i * SR / FPS): int((i + 1) * SR / FPS)] ** 2 + 1e-12)) for i in range(n)])
     items.append({**{q: l[q] for q in ("id", "who", "text")}, "start": round(t, 3), "end": round(t + d, 3),

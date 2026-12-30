@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Render an animated episode. Usage: make_episode.sh EPISODE_DIR WORK_DIR MODEL_DIR OUTPUT.mp4
 # EPISODE_DIR/script.json has the dialogue; edit it and re-run. Shots: remotion/src/ep01/Film.tsx (60 fps).
-# MODEL_DIR: see episode_voices.py (pip install kokoro-onnx soundfile).
+# ELEVEN=1 uses ElevenLabs voices (cached in WORK_DIR). MODEL_DIR: see episode_voices.py (pip install kokoro-onnx soundfile).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; R="$HERE/../remotion"; mkdir -p "$2"/{fonts,brand}
 W="$(cd "$2" && pwd)"; OUT="$(realpath -m "$4")"
 cp "$R"/fonts/*.woff2 "$W/fonts/"; cp "$R"/brand/logo.png "$W/brand/"
-python3 "$HERE/episode_voices.py" "$1" "$W" "$3"
+python3 "$HERE/episode_voices.py" "$1" "$W" "$3" ${ELEVEN:+--eleven}
 python3 "$HERE/episode01_sound.py" "$W"
 cd "$R"
 npx remotion render src/index.ts Episode01 "$W/raw.mp4" --props="$W/timeline.json" --public-dir="$W" --codec=h264 --crf=16 --x264-preset=veryfast \
