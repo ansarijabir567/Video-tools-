@@ -196,6 +196,20 @@
    "text": "ये आवाज़ कैसी?",
    "gap": 0.3,
    "say": "[whispering, curious] ये आवाज़ कैसी?"
+  },
+  {
+   "id": "r1",
+   "who": "papa",
+   "text": "रुको! असली पापा मैं हूँ!",
+   "gap": 0.3,
+   "say": "[shouting, out of breath] रुको! असली पापा... मैं हूँ!"
+  },
+  {
+   "id": "x1",
+   "who": "shaitan",
+   "text": "श्श्श… किसी को मत बताना!",
+   "gap": 0.3,
+   "say": "[whispering, sinister, playful] श्श्श... किसी को मत बताना! [evil chuckle]"
   }
  ],
  "end": 1
