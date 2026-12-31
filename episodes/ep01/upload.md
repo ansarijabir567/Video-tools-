@@ -3,7 +3,7 @@
 ## YouTube
 
 **टाइटल**
-रात 12 बजे मत हँसना! 😂👹 शैतान आ जाएगा | Horror Comedy Cartoon
+रात 12 बजे मत हँसना! 😂👹 शैतान आ जाएगा | मस्ती नगर Ep 1
 
 **विवरण**
 इस घर में बीस साल से कोई नहीं हँसा… और आज मस्तू हँस पड़ा! 😱
@@ -15,7 +15,7 @@
 #shorts #comedy #hindicartoon #horrorcomedy #mastinagar
 
 **टैग**
-hindi cartoon, horror comedy cartoon, bhoot wala cartoon, shaitan cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, bhoot cartoon, horror cartoon hindi, 3d animation hindi, cartoon comedy video, hindi kahani, family comedy, desi comedy, masti nagar, मस्ती नगर, भूत वाला कार्टून, हिंदी कार्टून
+masti nagar, masti nagar ep 1, masti nagar episode 1, hindi cartoon, horror comedy cartoon, bhoot wala cartoon, shaitan cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, bhoot cartoon, horror cartoon hindi, 3d animation hindi, cartoon comedy video, hindi kahani, family comedy, desi comedy, मस्ती नगर, मस्ती नगर एपिसोड 1, भूत वाला कार्टून, हिंदी कार्टून
 
 ## Instagram
 रात 12 बजे इस घर में हँसना मना है… और मस्तू हँस पड़ा! 😂👹
