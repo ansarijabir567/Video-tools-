@@ -23,9 +23,9 @@ Six scenes played as long takes: roof to window, bedtime, the window, the bargai
 
 `draw(T)` takes film time. Story time in `plan.json` is film time plus `skip`, held still for two inserted beats: the clock (`clock` s, at `window`) and the slow change into half a devil (`morphLen` s, at `merge`). `--t=-1` draws the cover picture.
 
-## Episode 2, complete (64 s)
+## Episode 2, complete (76.6 s)
 
 - `ep02/plan.json` line times, captions, cues, all in film time (no warp); `ep02/sound.py EP02_WORK_DIR OUT_DIR` writes `mix.wav` and `data.json`
 - `src/ep02.js` acting and cameras; `src/sets2.js` fridge with stairs, the fall, the office below; `src/stage.js` shared camera, caption and walk tools for new episodes
 - `src/chars.js` also has Papa, the clerk (`BABU`), junior devils (`IMP`) and Queen Mummy (`{ queen: 1 }`); `sheet.js` shows them with data `{"set2":1}`
-- The last picture runs into the first one, so the film loops. `--t=-1` draws the cover.
+- `src/crowd.js` ghosts, tiny devils, popcorn, papers. The film ends on a cliffhanger (`twist`) for episode 3. `--t=-1` draws the cover.
