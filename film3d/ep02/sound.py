@@ -47,10 +47,14 @@ R = c["drop"]; put(fx, whoosh(.55, 300, 6000, .85), R - .05, .7); put(fx, flap(.
 # the crowd: pattering feet, giggles, stampede, popcorn, gasps, cheers
 def pip(k, m, g=.06, pan=0): put(fx, slide(m, m*1.35, .09), k, g, pan)
 [put(fx, boom(.05, 420, 60), k, .07, .6*np.sin(k*3)) for k in np.arange(21.2, A, .11)]; [put(fx, boom(.05, 460, 60), A + .1 + i*.045, .13, np.sin(i)) for i in range(34)]; [pip(A + .15 + i*.12, 900 + 260*(i % 4), .1, np.sin(i*2)) for i in range(11)]
-[pip(k + j*.1, 1000 + 170*((j*3) % 5), .05, .5*np.sin(k)) for k in (23.95, 26.9, 40.4, 48.15, 53.95) for j in range(4)]; [put(fx, boom(.05, 440, 60), 38.4 + i*.09, .08, -.6 + i*.08) for i in range(16)]
+[pip(k + j*.1, 1000 + 170*((j*3) % 5), .05, .5*np.sin(k)) for k in (23.95, 26.9, 40.4, 48.15, 53.95) for j in range(4)]; 0
 [put(fx, noise(.03, 1800, 7000)*np.exp(-T(.03)*150), k + rng.uniform(0, .06), .13, rng.uniform(-.7, .7)) for k in np.arange(46.8, 55.5, .19) if not s_ - .1 < k < 52]
 [pip(s_ + .06 + i*.03, 700 + 90*i, .1, np.sin(i*2)) for i in range(7)]; [pip(k + j*.07, 900 + 150*((j*2) % 5), .09, np.sin(j)) for k in (42.75, 43.6, 44.4, 56.3, 57.1) for j in range(7)]; [put(fx, noise(.03, 900, 5000)*np.exp(-T(.03)*120), R + .5 + i*.055 + rng.uniform(0, .03), .2, rng.uniform(-.8, .8)) for i in range(32)]
 put(fx, slide(1500, 700, .3), 35.1, .09); ding(91, .1, 35.15); [put(fx, boom(.09, 900, 40), 32.35 + i*.075, .14, -.5) for i in range(20)]; [put(fx, slide(500, 950, .3), 56.0 + i*.6, .07, .4) for i in range(4)]
+[put(fx, slide(1300, 800, .35), 19.45, .1, -.4), ding(91, .11, 19.8), ding(95, .09, 19.95)]   # the cat and its umbrella
+put(fx, whoosh(.25, 400, 6000, .8), 26.7, .45); put(fx, boom(.5, 110, 9), 26.92, 1.1); put(fx, noise(.09, 300, 5000)*np.exp(-T(.09)*40), 26.92, 1.); put(fx, slide(900, 1500, .25), 27.02, .1); [ding(88 + (i % 3)*3, .06, 27.1 + i*.13) for i in range(4)]   # rubber stamp
+ding(93, .12, 51.7); [put(fx, slide(1500, 1900, .05), k, .06, .2) for k in (52.4, 52.9, 53.3)]
+[put(fx, boom(.05, 440, 60), 35.4 + i*.09, .08, -.6 + i*.08) for i in range(16)]
 # 4 and again: runs into the first chord
 [put(mu, bell(m, 1.8, 2.2), K2 + .35 + i*.4, .1, -.3 + .1*i) for i, m in enumerate((69, 68, 64, 69, 71, 68))]; put(mu, stab((33, 40), 2.7, 2.2, .03), K2 + .3, .3); put(fx, slide(400, 900, .2), K2 + 1.75, .1)
 ms = np.sqrt(np.convolve(voc.mean(1)**2, np.ones(4800)/4800, "same")); duck = 1 - .55*np.clip(ms/.05, 0, 1); wet = voc*0; hall = q((0, .5), (K0, .5), (K0 + .05, 1.6), (K2 - .1, 1.6), (K2, .5))[:, None]
