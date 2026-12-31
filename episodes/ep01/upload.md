@@ -1,15 +1,42 @@
 # एपिसोड 1: अपलोड की जानकारी
 
+## YouTube
+
 **टाइटल**
-रात 12 बजे मत हँसना! 😂👹 मस्ती नगर Ep 1
+रात 12 बजे मत हँसना! 😂👹 शैतान आ जाएगा | Horror Comedy Cartoon
 
 **विवरण**
-इस घर में बीस साल से कोई नहीं हँसा… और आज मस्तू हँस पड़ा! अब उसके आधे शरीर में शैतान है, और बदले में शैतान को मिला आधा होमवर्क और पापा का आधा लोन! 😂
-लेकिन घर में शैतान से भी ख़तरनाक कोई और है…
+इस घर में बीस साल से कोई नहीं हँसा… और आज मस्तू हँस पड़ा! 😱
+अब उसके आधे शरीर में शैतान है। पर शैतान को क्या पता था कि साथ में आधा होमवर्क और पापा का आधा लोन भी मिलेगा! 😂
 
-अगला एपिसोड: मम्मी का राज़!
+👇 कमेंट में बताओ: मम्मी इंसान है या शैतान?
+🔔 अगला एपिसोड: मम्मी का राज़! देखने के लिए सब्सक्राइब करो।
 
-#shorts #comedy #familycomedy #hindicartoon #animation #mastinagar
+#shorts #comedy #hindicartoon #horrorcomedy #mastinagar
+
+**टैग**
+hindi cartoon, horror comedy cartoon, bhoot wala cartoon, shaitan cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, bhoot cartoon, horror cartoon hindi, 3d animation hindi, cartoon comedy video, hindi kahani, family comedy, desi comedy, masti nagar, मस्ती नगर, भूत वाला कार्टून, हिंदी कार्टून
+
+## Instagram
+रात 12 बजे इस घर में हँसना मना है… और मस्तू हँस पड़ा! 😂👹
+
+शैतान ने आधा शरीर माँगा, बदले में मिला आधा होमवर्क और पापा का आधा लोन! 💀
+
+उस दोस्त को टैग करो जो ग़लत टाइम पर हँसता है 👇
+
+#horrorcomedy #hindicomedy #desicomedy #3danimation #mastinagar
+
+## Facebook
+आपके घर में EMI की वजह से कौन नहीं हँसता? 😂
+
+इस घर में तो बीस साल से कोई नहीं हँसा, क्योंकि रात 12 बजे जो हँसता है, उसे लेने शैतान आता है! 👹
+पर इस बार शैतान ग़लत घर में आ गया…
+
+पूरा देखो और बताओ: मम्मी इंसान है या शैतान?
+
+#comedy #hindicartoon #mastinagar
+
+---
 
 **पिन करने वाला कमेंट**
 मम्मी इंसान है या शैतान? 😱 "इंसान" या "शैतान" लिखो 👇 (जवाब अगले एपिसोड में)
