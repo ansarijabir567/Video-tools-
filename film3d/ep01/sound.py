@@ -7,20 +7,22 @@ import numpy as np, soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from inst import *
 E, O = sys.argv[1:3]; plan = json.load(open("ep01/plan.json")); D = plan["end"]; c = plan["cue"]; W, G = c["window"], c["merge"]
 # story time -> film time: the film skips a little at the start and holds story time for the clock and the change
-real = lambda a: a - c["skip"] + (c["clock"] if a >= W else 0) + (c["morphLen"] if a > G else 0)
+cut = lambda a: a - c["skip"] + (c["clock"] if a >= W else 0) + (c["morphLen"] if a > G else 0)
+WP = np.array(plan["warp"]); film = lambda v: float(np.interp(v, WP[:, 1], WP[:, 0]))      # cut time -> film time (pauses for longer lines)
+real = lambda a: film(cut(a))
 RD = real(D); N = int(RD*SR); put0 = put
 def put(B, x, at, *a, **k):
     q = real(at); put0(B, x[int(max(0, -q)*SR):], max(0, q), *a, **k)
 v, a = sf.read(f"{E}/audio/voice.wav"); v = v if v.ndim == 1 else v.mean(1); L = {l["id"]: l for l in json.load(open(f"{E}/timeline.json"))["lines"]}
-voc, mu, fx, amb = (np.zeros((N, 2)) for _ in range(4)); env = {}; lines = []; t = np.interp(np.arange(N)/SR, [0, real(W - 1e-6), real(W), real(G), real(G + 1e-6), RD], [c["skip"], W, W, G, G, D]); S = {}
+voc, mu, fx, amb = (np.zeros((N, 2)) for _ in range(4)); env = {}; lines = []; t = np.interp(np.interp(np.arange(N)/SR, WP[:, 0], WP[:, 1]), [cut(0), cut(W - 1e-6), cut(W), cut(G), cut(G + 1e-6), cut(D)], [0, W, W, G, G, D]); S = {}
 for i, at, who, txt in plan["lines"]:
-    x = rs(v[int((L[i]["start"] - .03)*a):int((L[i]["end"] + .05)*a)], a); x = x/np.sqrt(np.mean(x[abs(x) > .02*abs(x).max()]**2))*.115; put(voc, x, at, .8, {"dada": -.25, "mummy": -.2}.get(who, 0) * (i != "p3")); d = len(x)/SR; S[i] = (at, at + d); lines.append(dict(text=txt, start=at, end=at + d - .05))
+    x = rs(v[int((L[i]["start"] - .03)*a):int((L[i]["end"] + .05)*a)], a); x = x/np.sqrt(np.mean(x[abs(x) > .02*abs(x).max()]**2))*.115; at = plan["film"].get(i, real(at)); put0(voc, x, at, .8, {"dada": -.25, "mummy": -.2}.get(who, 0) * (i != "p3")); d = len(x)/SR; S[i] = (at, at + d); lines.append(dict(text=txt, start=at, end=at + d - .05))
     h = SR//60; m = np.sqrt(np.mean(x[:len(x)//h*h].reshape(-1, h)**2, 1)); m = np.convolve(m, [.25, .5, .25], "same"); m = np.clip(m/np.percentile(m, 92), 0, 1)**.75; o = round(at*60)
     for w in (["mastu", "devil"] if who == "both" else [who]):
-        z = env.setdefault(w, [0]*int(D*60 + 1))
+        z = env.setdefault(w, [0]*int(RD*60 + 1))
         for j, q in enumerate(m[:len(z) - o]): z[o + j] = round(float(q), 3)
-json.dump(dict(logo="data:image/png;base64," + base64.b64encode(open("../remotion/brand/logo.png", "rb").read()).decode(), env=env, lines=lines, cue=c, end=D), open(f"{O}/data.json", "w"), ensure_ascii=False)
-for p, q in zip(plan["lines"], plan["lines"][1:]): print(p[0], round(S[p[0]][1], 2), "gap", round(q[1] - S[p[0]][1], 2), end=" | ")
+json.dump(dict(logo="data:image/png;base64," + base64.b64encode(open("../remotion/brand/logo.png", "rb").read()).decode(), env=env, lines=lines, cue=c, end=D, warp=plan["warp"]), open(f"{O}/data.json", "w"), ensure_ascii=False)
+A_ = [(k, *S[k]) for k in S]; print(*(f"{p[0]} {p[1]:.2f}-{p[2]:.2f} gap {q[1] - p[2]:.2f}" for p, q in zip(A_, A_[1:])), sep=" | ")
 # ambience
 g = np.interp(t, [0, 3, 4.6, 7.1, 7.4, 23.8, 24.58, 24.62, 26.5, 30, 45.3, 45.6, 65.6, 65.8, 73, D], [.7, .9, 1.2, .7, .12, .12, .4, 1.7, .9, .4, .35, .1, .1, .22, .5, .3])
 for k in (0, 1): amb[:, k] += noise(RD, 80, 750)[:N]*g*(.6 + .4*np.sin(2*np.pi*(.21 + .05*k)*t + k))*.15
@@ -28,20 +30,23 @@ put0(amb, np.sin(2*np.pi*4200*np.arange(N)/SR)*(np.sin(2*np.pi*17*t) > .2)*(np.s
 for k in np.arange(7.5, 24, .5): put(amb, noise(.03, 2500, 7000)*np.exp(-T(.03)*150), k, .08, .4)
 # music helpers
 def sneak(x, y, g=.15, bpm=104, root=45):
-    r = [0, 12, 15, 12, 7, 12, 14, 11, 0, 12, 15, 19, 18, 14, 11, 7]; b = 30/bpm; i = 0
-    while x + i*b < y: put(mu, pluck(root + r[i % 16]), x + i*b, g*(1 if i % 2 == 0 else .7), -.3 if i % 2 else .25); i += 1
+    x, y = real(x), real(y); r = [0, 12, 15, 12, 7, 12, 14, 11, 0, 12, 15, 19, 18, 14, 11, 7]; b = 30/bpm; i = 0
+    while x + i*b < y: put0(mu, pluck(root + r[i % 16]), x + i*b, g*(1 if i % 2 == 0 else .7), -.3 if i % 2 else .25); i += 1
 def pulse(x, y, g=.38):
-    i = 0
-    while x + i*.5 < y: put(mu, stab((33, 45) if i % 4 else (32, 44), .3, .01, .15), x + i*.5, g); i += 1
+    x, y = real(x), real(y); i = 0
+    while x + i*.5 < y: put0(mu, stab((33, 45) if i % 4 else (32, 44), .3, .01, .15), x + i*.5, g); i += 1
 def snore(at): d = 1.0; q = T(d); put(fx, noise(d, 90, 520)*(.5 + .5*np.sin(2*np.pi*34*q))*np.sin(np.pi*q/d), at, .13, -.3)
 def slide(a_, b_, d): q = T(d); return np.sin(2*np.pi*np.cumsum(np.interp(q, [0, d], [a_, b_]))/SR)*np.sin(np.pi*q/d)
 # 1 outside
 put(mu, stab((33, 40, 45), 5.3, .3, .3), 0, .42); put(mu, boom(), .02, .5); put(fx, flap(1.3, 7), .5, .28); put(mu, stab((57, 60, 63, 68), 1.1, .01, .9), 1.0, .2)
 for i, m in enumerate((76, 72, 71, 68, 76, 77, 75, 68)): put(mu, bell(m), .5 + i*.6, .085, -.4 + .1*i)
 put(fx, whoosh(1.8, 200, 3500, .5), c["pull"], .45); put(mu, stab((57, 60, 64, 69), 3.0, 2.4, .2, .5), 2.25, .3); put(fx, flap(1.6, 6), c["leap"], .3, -.2); put(fx, whoosh(.5, 300, 7000, .8), c["drop"] - .42, .6); put(mu, stab((56, 62, 68, 74), 1.1, .01, .7, .5), c["drop"], .45); put(fx, boom(1., 60, 5), c["drop"], .6); put(fx, whoosh(.35, 500, 7000, .5), c["up"], .5); put(mu, bell(69), 6.9, .1)
+put0(mu, stab((33, 40, 45), 8.2, .8, .6), 0, .4); put0(fx, boom(2.6, 34, 1.4), .3, .85); put0(fx, noise(1.6, 60, 1400)*np.exp(-T(1.6)*2.2), .32, .7); put0(fx, noise(.12, 1500, 9000)*np.exp(-T(.12)*30), .3, .5)   # lightning
 # 2 bedtime comedy
 sneak(7.6, 15.4, .13); snore(15.6); snore(16.4 - .15); put(fx, slide(300, 900, .12), c["pop"], .35); put(fx, noise(.05, 900, 5000)*np.exp(-T(.05)*60), c["pop"], .6); put(fx, slide(1200, 420, .75), c["pop"] + .05, .13); put(fx, noise(.07, 1200, 6000)*np.exp(-T(.07)*50), c["catch"], .7); put(fx, thump := boom(.4, 90, 12), c["catch"], .35); put(mu, bell(88, .8, 5), c["look"], .14); put(mu, bell(93, .8, 5), c["look"] + .14, .14); snore(18.6); sneak(19.0, 21.6, .12, 116, 47)
 for i, m in enumerate((69, 72, 76, 72, 69, 72, 76, 81)): put(mu, pluck(m), 21.8 + i*.18, .14, -.3 if i % 2 else .3)
+for i, m in enumerate((57, 56, 55, 52)): put0(mu, stab((m, m + 3), .42, .02, .3), 20.55 + i*.36, .17)   # a sad little answer
+put0(mu, bell(76, 1.2, 4), 18.25, .08)
 # 3 the window
 put(mu, stab((33, 34), 1.0, .5, .05), 23.6, .32)
 for k in np.arange(c["rattle"], c["burst"] - .03, .055): put(fx, noise(.05, 200, 2600)*np.exp(-T(.05)*70), k, .3, rng.uniform(-.4, .4))
@@ -65,7 +70,7 @@ put(fx, whoosh(.3, 500, 7000, .8), c["throw"], .6); put(fx, noise(.12, 400, 5000
 # 6 the shadow
 [put(mu, bell(m, 2.2, 2), 65.9 + i*.62, .09, -.3 + .1*i) for i, m in enumerate((69, 68, 64, 69, 71, 68, 64))]; put(mu, stab((33, 40), 5.2, 2.4, .4), 67.8, .36); [put(fx, boom(.5, 50, 9), 70.35 + i*.3, .35, .5) for i in range(3)]; put(mu, stab((45, 51, 57, 63, 66), 2.1, .5, 1.1, .5), c["horns"], .5); put(fx, boom(2.2, 38, 2.4), c["card"], .9); put(mu, stab((33, 45, 48, 52), 1.9, .02, 1.6), c["card"], .5); [put(mu, bell(m, 2., 2), c["card"] + .1 + i*.2, .12) for i, m in enumerate((76, 72, 71, 69))]
 # the clock strikes twelve
-a = W - c["skip"]; dong = lambda: sum(g*np.sin(2*np.pi*f*T(2.6) + i)*np.exp(-T(2.6)*d) for i, (f, g, d) in enumerate(((98, .8, 1.1), (196, .7, 1.4), (233, .45, 1.8), (294, .4, 2.2), (392, .3, 3), (587, .2, 4.5))))
+a = real(W); dong = lambda: sum(g*np.sin(2*np.pi*f*T(2.6) + i)*np.exp(-T(2.6)*d) for i, (f, g, d) in enumerate(((98, .8, 1.1), (196, .7, 1.4), (233, .45, 1.8), (294, .4, 2.2), (392, .3, 3), (587, .2, 4.5))))
 for i in range(4): put0(fx, noise(.03, 1800, 8000)*np.exp(-T(.03)*140), a + .25*i + .02, .5)
 put0(mu, stab((33, 34, 40), 2.1, 1.6, .1, .4), a, .3)
 for d in (1.0, 1.6): put0(fx, dong(), a + d, .62); put0(fx, boom(.5, 60, 8), a + d, .35)

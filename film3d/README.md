@@ -15,7 +15,7 @@ Run `npm install` here first. Render segments in parallel, join them with ffmpeg
 
 Six scenes played as long takes: roof to window, bedtime, the window, the bargain, the kitchen, the shadow.
 
-- `ep01/plan.json` line times, captions and cue times: change timing here
+- `ep01/plan.json` line times, captions and cue times: change timing here; `warp` maps film time to cut time (holds for longer lines), `film` pins a line to a film time
 - `ep01/sound.py EP01_WORK_DIR OUT_DIR` (run from `film3d/`) writes `mix.wav` and `data.json`; `inst.py` holds the synths
 - `src/ep01.js` acting, cameras and captions
 - `src/chars.js` also has Dadaji, Mummy, half-devil Mastu, the cat and the false teeth; `src/sets.js` the kitchen, rocking chair and smoke
