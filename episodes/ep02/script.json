@@ -26,6 +26,12 @@
     "voice": "0GX60Gc0c2xLTa6QCDkV",
     "semi": 2.5,
     "fx": "highpass=f=250,"
+   },
+   "kankal": {
+    "voice": "x3I60lc1eeBSTsQ7sT6I",
+    "semi": 1.5,
+    "tempo": 1.1,
+    "fx": "aecho=0.8:0.5:24:0.25,highpass=f=180,"
    }
   }
  },
@@ -162,6 +168,34 @@
    "text": "सुबह तक फिर सब भूल जाओगे!",
    "gap": 0.3,
    "say": "[whispering, mysterious] सुबह तक... फिर सब भूल जाओगे!"
+  },
+  {
+   "id": "k1",
+   "who": "papa",
+   "text": "आज पकड़ूँगा!",
+   "gap": 0.3,
+   "say": "[whispering, determined] आज पकड़ूँगा!"
+  },
+  {
+   "id": "sk",
+   "who": "kankal",
+   "text": "मेरा नंबर कब आएगा?",
+   "gap": 0.3,
+   "say": "[very old, tired, whining] मेरा नंबर कब आएगा?"
+  },
+  {
+   "id": "b5",
+   "who": "babu",
+   "text": "बधाई हो!",
+   "gap": 0.3,
+   "say": "[excited, cheering] बधाई हो!"
+  },
+  {
+   "id": "p9",
+   "who": "papa",
+   "text": "ये आवाज़ कैसी?",
+   "gap": 0.3,
+   "say": "[whispering, curious] ये आवाज़ कैसी?"
   }
  ],
  "end": 1
