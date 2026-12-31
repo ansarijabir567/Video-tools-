@@ -1,0 +1,148 @@
+// Mastu and the devil as jointed 3D puppets: IK limbs, posable fingers, faces painted every frame, a live cape.
+import { THREE, V, clamp, mix, toon, ink, mesh, ball, group, Tube, bez, spike, paint } from './kit.js';
+const HR = .5;
+const LOOK = {
+  mastu: { skin: '#c98250', skin2: '#a35f3c', arm: '#ff8a1f', leg: '#3f6fe0', shoe: '#c98250', sh: .185, hip: .13, armL: .3, legL: .34, ra: .098, ra2: .078, rl: .12, rl2: .09, neck: .74, hand: 1 },
+  devil: { skin: '#9a45dc', skin2: '#6420a4', arm: '#9a45dc', leg: '#8a3acb', shoe: '#8a3acb', sh: .245, hip: .13, armL: .43, legL: .5, ra: .088, ra2: .058, rl: .115, rl2: .062, neck: .86, hand: 1.22 },
+};
+function headGeo(kind) {
+  const g = new THREE.SphereGeometry(HR, 56, 42), p = g.attributes.position, uv = g.attributes.uv, dv = kind === 'devil';
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i) / HR, y = p.getY(i) / HR, z = p.getZ(i) / HR; const lo = clamp(-y), hi = clamp(y);
+    x *= (dv ? 1.0 : 1.09) * (1 - lo ** 1.6 * (dv ? .5 : .24)) * (1 - hi * hi * .03); z *= (1 - lo * lo * .16) * (z > 0 ? .93 : 1); y *= y < 0 ? (dv ? 1.13 : .95) : .98;
+    p.setXYZ(i, x * HR, y * HR, z * HR); uv.setXY(i, x / 2.3 + .5, y / 2.3 + .5);
+  }
+  // faces behind the ears use plain skin, so the painted face never wraps round
+  const ix = [...g.index.array], F = [], B = []; for (let i = 0; i < ix.length; i += 3) (ix.slice(i, i + 3).every(k => p.getZ(k) > -.05 * HR) ? F : B).push(...ix.slice(i, i + 3));
+  g.setIndex([...F, ...B]); g.addGroup(0, F.length, 0); g.addGroup(F.length, B.length, 1); g.computeVertexNormals(); return g;
+}
+const FACE = { open: 1, brow: 0, ang: 0, eyeS: 1, lx: 0, ly: 0, pupil: 1, mouth: 0, wide: 1, smile: .4, teeth: 1, sweat: 0, blush: .5, shut: 0, half: 0 };
+/** Face canvas: 1024 px spans 2.3 head radii. */
+function drawFace(x, e, kind, L, f) {
+  const W = 1024, R = W / 2.3, dv = kind === 'devil'; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = L.skin; x.fillRect(0, 0, W, W); e.setTransform(1, 0, 0, 1, 0, 0); e.fillStyle = '#000'; e.fillRect(0, 0, W, W);
+  x.translate(W / 2, W / 2); e.translate(W / 2, W / 2); x.lineCap = x.lineJoin = 'round'; const INK = dv ? '#1a0a38' : '#2a1220';
+  const glow = (cx, cy, r, c, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c); g.addColorStop(1, c + '00'); x.globalAlpha = a; x.fillStyle = g; x.fillRect(cx - r, cy - r, 2 * r, 2 * r); x.globalAlpha = 1; };
+  glow(0, R * .75, R * .75, L.skin2, .55); if (!dv) { glow(-R * .56, R * .3, R * .24, '#ff5a4a', f.blush); glow(R * .56, R * .3, R * .24, '#ff5a4a', f.blush); }
+  else { glow(-R * .4, -R * .05, R * .42, '#42106e', .85); glow(R * .4, -R * .05, R * .42, '#42106e', .85); }
+  const ex = R * (dv ? .37 : .385), ey = R * (dv ? -.02 : .0), rw = R * (dv ? .23 : .205) * f.eyeS, rh = R * (dv ? .17 : .265) * f.eyeS;
+  for (const s of [-1, 1]) {
+    const o = clamp(f.open * (1 - f.shut)); x.save(); x.translate(s * ex, ey);
+    if (o < .12) { x.strokeStyle = INK; x.lineWidth = 15; x.beginPath(); x.arc(0, rh * .35, rw * .95, Math.PI * 1.14, Math.PI * 1.86); x.stroke(); }
+    else {
+      x.save(); x.rotate(dv ? s * -.3 : 0);
+      const eye = c => { c.beginPath(); if (dv) { c.moveTo(-s * rw * 1.12, rh * .12); c.quadraticCurveTo(-s * rw * .2, -rh * 1.15 * o, s * rw * 1.12, -rh * .75 * o); c.quadraticCurveTo(s * rw * .75, rh * 1.0, -s * rw * .1, rh * .85); c.quadraticCurveTo(-s * rw * .8, rh * .7, -s * rw * 1.12, rh * .12); } else c.ellipse(0, 0, rw, rh, 0, 0, 7); };
+      eye(x); x.fillStyle = dv ? '#ffd21f' : '#fffdf6'; x.fill(); x.save(); x.clip();
+      const px = f.lx * rw * .5, py = f.ly * rh * .45, ir = rw * (dv ? .5 : .66);
+      if (dv) { const g = x.createRadialGradient(px, py, 0, px, py, rw); g.addColorStop(0, '#fff6a0'); g.addColorStop(.45, '#ffd21f'); g.addColorStop(1, '#ff7a10'); x.fillStyle = g; x.fillRect(-rw * 1.3, -rh * 1.3, rw * 2.6, rh * 2.6); x.fillStyle = '#1a0a20'; x.beginPath(); x.ellipse(px, py, rw * .13 * f.pupil, rh * .78, 0, 0, 7); x.fill(); }
+      else {
+        x.fillStyle = 'rgba(90,60,120,.28)'; x.beginPath(); x.ellipse(0, -rh * .95, rw * 1.1, rh * .55, 0, 0, 7); x.fill();
+        const g = x.createRadialGradient(px, py + ir * .4, ir * .1, px, py, ir); g.addColorStop(0, '#d98a3a'); g.addColorStop(.7, '#7a3d18'); g.addColorStop(1, '#3a1808'); x.fillStyle = g; x.beginPath(); x.arc(px, py, ir * mix(.62, 1, f.pupil), 0, 7); x.fill();
+        x.fillStyle = '#120608'; x.beginPath(); x.arc(px, py, ir * .52 * f.pupil, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(px - ir * .32, py - ir * .38, ir * .25, 0, 7); x.arc(px + ir * .3, py + ir * .3, ir * .12, 0, 7); x.fill();
+        if (o < .98) { x.fillStyle = L.skin; x.fillRect(-rw * 1.2, -rh * 1.2, rw * 2.4, rh * 2.4 * (1 - o) * .95); x.fillStyle = INK; x.fillRect(-rw * 1.2, -rh * 1.2 + rh * 2.4 * (1 - o) * .95, rw * 2.4, 11); }
+      }
+      x.restore(); eye(x); x.strokeStyle = INK; x.lineWidth = dv ? 15 : 10; x.stroke(); if (!dv) { x.lineWidth = 21; x.beginPath(); x.ellipse(0, 0, rw, rh, 0, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); }
+      if (dv) { e.save(); e.translate(s * ex, ey); e.rotate(s * -.3); eye(e); e.fillStyle = '#ffb010'; e.fill(); e.fillStyle = '#000'; e.beginPath(); e.ellipse(px, py, rw * .13 * f.pupil, rh * .78, 0, 0, 7); e.fill(); e.restore(); }
+      x.restore();
+    }
+    x.strokeStyle = dv ? '#2a0d5c' : '#1d1016'; x.lineWidth = dv ? 34 : 27; const by = -rh * 1.32 - f.brow * R * .12 - (dv ? R * .06 : 0), a = f.ang * R * .13; x.beginPath(); x.moveTo(-s * rw * .95, by + a); x.quadraticCurveTo(0, by - R * .07, s * rw * 1.15, by - a * .8 + R * .03); x.stroke(); x.restore();
+  }
+  if (dv) { x.strokeStyle = '#3a1a80'; x.lineWidth = 11; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * R * .06, R * .22); x.quadraticCurveTo(s * R * .13, R * .27, s * R * .09, R * .32); x.stroke(); x.beginPath(); x.moveTo(s * R * .06, -R * .2); x.lineTo(s * R * .1, -R * .36); x.stroke(); } }
+  else { x.strokeStyle = L.skin2; x.lineWidth = 13; x.beginPath(); x.arc(0, R * .24, R * .055, .2, 2.7); x.stroke(); }
+  // mouth
+  const my = R * (dv ? .5 : .5), mw = R * (dv ? .43 : .27) * f.wide, op = f.mouth * R * (dv ? .34 : .42), c = f.smile * R * .16;
+  const lip = () => { x.beginPath(); x.moveTo(-mw, my - c); x.quadraticCurveTo(0, my + c * 1.1 - op * .28, mw, my - c); x.quadraticCurveTo(mw * .82, my + c + op * .95, 0, my + c * 1.1 + op); x.quadraticCurveTo(-mw * .82, my + c + op * .95, -mw, my - c); x.closePath(); };
+  if (op > 7) {
+    lip(); x.fillStyle = '#4a0a1e'; x.fill(); x.save(); x.clip(); x.fillStyle = '#e8506a'; x.beginPath(); x.ellipse(0, my + c + op * 1.05, mw * .6, op * .45, 0, 0, 7); x.fill();
+    x.fillStyle = '#fffaf0';
+    if (dv) { const n = 9; for (let i = 0; i < n; i++) { const a = -mw + 2 * mw * i / n, w = 2 * mw / n, k = 1 - ((i + .5) / n * 2 - 1) ** 2, y = my - c + (c * 2.1 - op * .28) * k * .5 - 6, h = (i === 2 || i === 6 ? .75 : .42) * Math.min(op, R * .22) + 14; x.beginPath(); x.moveTo(a, y - 30); x.lineTo(a, y); x.lineTo(a + w / 2, y + h); x.lineTo(a + w, y); x.lineTo(a + w, y - 30); x.fill(); } for (let i = 0; i < 6; i++) { const a = -mw * .62 + mw * 1.24 * i / 6, w = mw * 1.24 / 6; x.beginPath(); x.moveTo(a, my + c + op * 1.15); x.lineTo(a + w / 2, my + c + op * .66); x.lineTo(a + w, my + c + op * 1.15); x.fill(); } }
+    else if (f.teeth) { x.beginPath(); x.moveTo(-mw, my - c - 20); x.quadraticCurveTo(0, my + c * 1.1 - op * .28 + op * .34, mw, my - c - 20); x.lineTo(mw, my - c - 60); x.lineTo(-mw, my - c - 60); x.fill(); }
+    x.restore(); lip(); x.strokeStyle = INK; x.lineWidth = 12; x.stroke();
+  } else { x.strokeStyle = INK; x.lineWidth = 15; x.beginPath(); x.moveTo(-mw, my - c); x.quadraticCurveTo(0, my + c * 1.3, mw, my - c); x.stroke(); if (dv) { x.fillStyle = '#fffaf0'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * mw * .7, my - c * .3); x.lineTo(s * mw * .58, my + R * .13); x.lineTo(s * mw * .42, my + c * .12); x.fill(); } } }
+  if (f.sweat > 0) for (const [sx, sy, k] of [[.78, -.38, 1], [-.72, -.5, .7], [.6, -.62, .55]]) { x.fillStyle = '#bfe8ff'; x.strokeStyle = '#3a6fae'; x.lineWidth = 6; x.globalAlpha = f.sweat; const X = sx * R, Y = (sy + f.sweat * .1) * R, r = R * .06 * k; x.beginPath(); x.moveTo(X, Y - r * 2.2); x.quadraticCurveTo(X + r * 1.5, Y, X, Y + r); x.quadraticCurveTo(X - r * 1.5, Y, X, Y - r * 2.2); x.fill(); x.stroke(); x.globalAlpha = 1; }
+}
+
+class Hand {
+  constructor(m, L, claw) {
+    this.k = L.hand; this.g = group(); this.palm = ball(.085, m, { s: [1.0, 1.05, .58] }); this.palm.position.y = .05; this.g.add(this.palm); this.f = [];
+    for (let i = 0; i < 5; i++) { const t = new Tube(m, { seg: 7, rad: 8, px: 4 }); this.g.add(t.mesh); let c; if (claw) { c = mesh(new THREE.ConeGeometry(.02, .085, 7), toon('#fff3d8'), { px: 3 }); this.g.add(c); } this.f.push([t, c]); }
+    this.g.scale.setScalar(L.hand);
+  }
+  /** curl 0 = spread open, 1 = fist, point = index straight. Local +y runs along the forearm, +z out of the palm. */
+  set(curl, side, point = 0) {
+    this.f.forEach(([t, claw], i) => {
+      const th = i === 4, c = i === 0 ? curl * (1 - point) : curl, x = th ? -.075 : -.058 + i * .039, sp = (1 - c) * (th ? -.75 : (i - 1.4) * .17), len = th ? .1 : [.115, .13, .12, .095][i], a = V(x * side, th ? .035 : .105, th ? .02 : 0), d = V(Math.sin(sp) * side, Math.cos(sp), .12);
+      const m = a.clone().addScaledVector(d, len * .55).add(V(0, -c * .015, c * .05)), e = a.clone().addScaledVector(d, len * (1 - c * .95)).add(V(th ? c * .07 * side : 0, -c * .03, c * .085));
+      t.set(bez(a, m, e), u => .0265 * (1 - .22 * u) * Math.sqrt(1 - u ** 7)); if (claw) { const q = e.clone().sub(m).normalize(); claw.position.copy(e).addScaledVector(q, .025); claw.quaternion.setFromUnitVectors(V(0, 1, 0), q); }
+    });
+  }
+}
+
+export class Puppet {
+  constructor(kind) {
+    this.kind = kind; const L = this.L = LOOK[kind], dv = kind === 'devil', R = 1; this.g = group(); this.torso = group(); this.head = group(); this.g.add(this.torso); this.torso.add(this.head);
+    const fc = this.fc = document.createElement('canvas'), ec = this.ec = document.createElement('canvas'); fc.width = fc.height = ec.width = ec.height = 1024; this.fx = fc.getContext('2d'); this.exx = ec.getContext('2d');
+    this.ft = new THREE.CanvasTexture(fc); this.et = new THREE.CanvasTexture(ec); this.ft.colorSpace = this.et.colorSpace = THREE.SRGBColorSpace; this.ft.anisotropy = 4;
+    this.fm = toon('#fff', { map: this.ft, rim: R, ...(dv ? { emissive: '#fff', emissiveMap: this.et, emissiveIntensity: 1 } : {}) }); const skin = toon(L.skin, { rim: R }); this.head.add(this.skull = mesh(headGeo(kind), [this.fm, skin], {}), mesh(headGeo(kind), skin, { cast: false })); const hull = this.head.children[1]; hull.geometry.clearGroups(); ink(hull, 6); hull.material = new THREE.MeshBasicMaterial({ visible: false });
+    const top = toon(L.arm, { rim: R }), leg = toon(L.leg, { rim: R });
+    // torso: lathe profile, front texture by planar projection
+    const prof = dv ? [[0, -.09], [.15, -.08], [.17, 0], [.135, .16], [.17, .34], [.25, .5], [.235, .62], [.12, .7], [.09, .8], [0, .82]] : [[0, -.12], [.2, -.11], [.235, .0], [.225, .2], [.215, .4], [.185, .54], [.1, .62], [.08, .7], [0, .72]];
+    const tg = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(q => new THREE.Vector2(...q))).getPoints(40).map(q => new THREE.Vector2(Math.max(0, q.x), q.y)), 32), P = tg.attributes.position, U = tg.attributes.uv;
+    for (let i = 0; i < P.count; i++) { U.setXY(i, P.getZ(i) > -.02 ? P.getX(i) / .64 + .5 : .01, P.getY(i) + .15); P.setZ(i, P.getZ(i) * .78); if (dv) P.setX(i, P.getX(i) * 1.12); } tg.computeVertexNormals();
+    const tt = paint(512, 800, (x, w, h) => {
+      const Y = y => h - (y + .15) * h, X = q => (q / .64 + .5) * w; x.fillStyle = L.arm; x.fillRect(0, 0, w, h); x.lineCap = 'round';
+      if (dv) { x.strokeStyle = '#5c1f96'; x.lineWidth = 9; const l = (...p) => { x.beginPath(); x.moveTo(X(p[0]), Y(p[1])); x.quadraticCurveTo(X(p[2]), Y(p[3]), X(p[4]), Y(p[5])); x.stroke(); }; l(-.19, .47, -.1, .36, -.01, .43); l(.19, .47, .1, .36, .01, .43); l(0, .42, .005, .2, 0, .06); for (const y of [.3, .21, .12]) { l(-.085, y, -.045, y - .025, -.012, y); l(.085, y, .045, y - .025, .012, y); } }
+      else { x.fillStyle = '#ffd93b'; x.strokeStyle = '#a8480a'; x.lineWidth = 7; x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 36 : 82; x.lineTo(X(0) + Math.cos(a) * r, Y(.3) + Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); x.strokeStyle = '#ffd93b'; x.lineWidth = 26; x.beginPath(); x.moveTo(0, Y(.555)); x.lineTo(w, Y(.555)); x.stroke(); }
+    });
+    this.torso.add(this.belly = mesh(tg, toon('#fff', { map: tt, rim: R }), { px: 5.5 }));
+    if (dv) {
+      this.torso.add(mesh(new THREE.TorusGeometry(.172, .035, 10, 30), toon('#ffc62e'), { r: [Math.PI / 2, 0, 0], s: [1.13, .85, 1.2], px: 4 }), ball(.05, toon('#ff2a48', { emissive: '#ff1030', emissiveIntensity: .5 }), { p: [0, 0, .15], s: [1, 1.15, .6], px: 4 }));
+      const hm = toon('#ff4b5c', { rim: R }), ridge = u => (.105 * (1 - u ** 1.35) + .006) * (1 + .11 * (Math.sin(u * 40) > .2 ? 1 : 0));
+      for (const s of [-1, 1]) { this.head.add(spike(V(s * .2, .36, .06), V(s * .5, .62, .08), V(s * .34, .98, .02), .1, hm, { seg: 44, r: ridge })); this.head.add(spike(V(s * .4, .02, -.02), V(s * .72, .02, -.04), V(s * .98, .3, -.14), .16, toon(L.skin, { rim: R }), { flat: .42, r: u => .15 * Math.sin(Math.PI * (.2 + .5 * Math.min(1, u * 1.6))) * (1 - u ** 1.7) + .004 })); }
+      this.tail = new Tube(skin, { seg: 26, rad: 8 }); this.g.add(this.tail.mesh); this.tip = mesh(new THREE.ConeGeometry(.09, .2, 4), hm, { px: 4 }); this.g.add(this.tip);
+      this.buildCape();
+    } else {
+      const hair = toon('#2b1a22', { rim: 1.5 }), cap = new THREE.SphereGeometry(HR * 1.07, 40, 26, 0, Math.PI * 2, 0, Math.PI * .56); cap.rotateX(-.62); cap.scale(1.1, 1.0, 1.02); this.head.add(mesh(cap, hair, { px: 5 })); hair.side = THREE.DoubleSide;
+      const S = [[-.42, .16, .26, -.52, .0, .3, .12], [-.3, .36, .36, -.44, .2, .5, .14], [-.12, .43, .39, -.24, .25, .58, .14], [.06, .44, .4, .0, .23, .6, .14], [.22, .4, .37, .26, .2, .55, .13], [.36, .28, .3, .47, .06, .4, .12], [.46, .1, .1, .56, -.12, .16, .11], [-.47, .08, .1, -.57, -.14, .14, .11],
+        [-.2, .46, .1, -.42, .74, .16, .15], [.02, .5, .1, -.1, .86, .22, .17], [.2, .47, .06, .32, .82, .1, .16], [.36, .36, -.02, .64, .6, .02, .14], [-.38, .34, -.04, -.66, .5, -.02, .14], [0, .46, -.2, .12, .74, -.42, .17], [.28, .3, -.3, .5, .4, -.52, .16], [-.28, .3, -.3, -.48, .38, -.54, .16], [.2, .0, -.46, .32, -.18, -.6, .15], [-.2, .0, -.46, -.3, -.18, -.6, .15], [0, .1, -.48, .02, -.1, -.68, .16]];
+      this.locks = S.map(([a, b, c, d, e, f, r]) => { const A = V(a, b, c), E = V(d, e, f), m = A.clone().lerp(E.sub(V(0, .1, 0)).multiplyScalar(1.13).add(V(0, .1, 0)), .5).add(A.clone().multiplyScalar(.28)), T = new Tube(hair, { seg: 12, rad: 9 }), rr = u => r * Math.sin(Math.PI * Math.min(.5, .24 + u * .6)) * (1 - u ** 1.7) + .004; this.head.add(T.mesh); return { T, A, m, E, rr }; });
+      for (const s of [-1, 1]) this.head.add(ball(.1, skin, { p: [s * .535, -.04, .0], s: [.6, 1.1, .85] }));
+    }
+    this.limb = {}; for (const s of ['l', 'r']) { const a = new Tube(top, { rad: 14 }), l = new Tube(leg, { rad: 14 }), h = new Hand(skin, L, dv); this.g.add(a.mesh, l.mesh, h.g); const ft = group(ball(.13, toon(L.shoe, { rim: R }), { s: dv ? [.75, .55, 1.35] : [.8, .6, 1.25] })); if (dv) for (const q of [-1, 0, 1]) ft.add(mesh(new THREE.ConeGeometry(.024, .1, 7), toon('#fff3d8'), { p: [q * .055, -.015, .2], r: [Math.PI / 2, 0, 0], px: 3 })); this.g.add(ft); this.limb[s] = { a, l, h, ft }; }
+  }
+  buildCape() {
+    const nx = this.nx = 22, ny = this.ny = 20, n = (nx + 1) * (ny + 1), g = new THREE.BufferGeometry(), ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    const id = (l, i, j) => l * n + j * (nx + 1) + i; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = l => [id(l, i, j), id(l, i + 1, j), id(l, i, j + 1), id(l, i + 1, j + 1)]; let [a, b, c, d] = q(0); ix.push(a, b, c, b, d, c); [a, b, c, d] = q(1); ix.push(a, c, b, b, c, d); }
+    const side = (a, b) => { for (let k = 0; k < a.length - 1; k++) ix.push(a[k], b[k], a[k + 1], a[k + 1], b[k], b[k + 1]); }, line = (l, f, m) => [...Array(m + 1).keys()].map(k => f(l, k));
+    side(line(0, (l, k) => id(l, k, ny), nx), line(1, (l, k) => id(l, k, ny), nx)); side(line(0, (l, k) => id(l, 0, k), ny), line(1, (l, k) => id(l, 0, k), ny)); side(line(1, (l, k) => id(l, nx, k), ny), line(0, (l, k) => id(l, nx, k), ny));
+    g.setIndex(ix); this.cape = mesh(g, toon('#c4163e', { rim: 1, side: THREE.DoubleSide }), { px: 0 }); this.cape.frustumCulled = false; g.computeVertexNormals(); ink(this.cape, 5); this.g.add(this.cape);
+    for (const s of [-1, 1]) this.torso.add(spike(V(s * .06, .68, -.12), V(s * .3, .74, -.12), V(s * .34, .98, -.02), .13, toon('#a01034', { rim: 1 }), { flat: .4, r: u => .13 * (1 - u ** 1.6) + .004 }));
+  }
+  /** p: pos, ry, s, hip, lean, twist, side, head [pitch, yaw, roll], hl/hr (chest space) or hlW/hrW (world), fl/fr, curl, palm, wind, spread, legs, face */
+  set(p, t) {
+    const L = this.L, dv = this.kind === 'devil', g = this.g; g.position.set(...(p.pos || [0, 0, 0])); g.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0, 'YXZ'); g.scale.setScalar(p.s || 1); g.updateMatrixWorld(true);
+    const inv = g.matrixWorld.clone().invert(), hip = V(p.hx || 0, p.hip ?? (dv ? .95 : .62), p.hz || 0), sq = p.sq || 0; this.torso.position.copy(hip); this.torso.rotation.set(p.lean || 0, p.twist || 0, p.side || 0, 'YXZ'); this.torso.scale.set(1 - sq * .4, 1 + sq, 1 - sq * .4); this.torso.updateMatrix();
+    const [hp, hy, hr] = p.head || [0, 0, 0]; this.head.position.set(0, L.neck + (dv ? .4 : .37), .03); this.head.rotation.set(hp, hy, hr, 'YXZ');
+    const M = this.torso.matrix, put = (k, def) => p[k + 'W'] ? V(...p[k + 'W']).applyMatrix4(inv) : V(...(p[k] || def)).applyMatrix4(M);
+    for (const [s, q] of [[-1, 'r'], [1, 'l']]) {
+      const o = this.limb[q], S = V(s * L.sh, dv ? .6 : .5, 0).applyMatrix4(M), H = put('h' + q, [s * .38, .08, .1]), rot = this.torso.rotation;
+      const reach = (A, B, len, pole) => { const d = B.clone().sub(A); let D = d.length(); if (D > len * 1.98) { B.copy(A).addScaledVector(d, len * 1.98 / D); D = len * 1.98; } const dir = B.clone().sub(A).normalize(); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); return A.clone().lerp(B, .5).addScaledVector(pole, Math.sqrt(Math.max(0, len * len - D * D / 4))); };
+      const E = reach(S, H, L.armL, V(...(p['p' + q] || [s * 1, -.8, -.35])).applyEuler(rot)), C = E.clone().add(E.clone().sub(S.clone().lerp(H, .5)).multiplyScalar(.75)), c = bez(S, C, H); o.a.set(c, u => mix(L.ra, L.ra2, u) * (dv ? 1 + .22 * Math.sin(Math.PI * clamp(u * 2.1)) - .1 * Math.sin(Math.PI * clamp(u * 2 - .5)) : u > .9 ? 1.16 : 1));
+      const f = H.clone().sub(c(.85)).normalize(), pal = V(...(p['palm' + q] || p.palm || [0, 0, 1])).applyEuler(rot); if (p['dir' + q]) f.copy(V(...p['dir' + q])).applyEuler(rot).normalize(); pal.addScaledVector(f, -pal.dot(f)).normalize(); o.h.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.clone().cross(pal), f, pal)); o.h.g.position.copy(H); o.h.set(p['curl' + q] ?? p.curl ?? .25, s, p['point' + q] || 0);
+      const on = p.legs !== false; o.l.mesh.visible = o.ft.visible = on;
+      if (on) { const Hp = V(s * L.hip, .0, 0).applyMatrix4(M), F = p['f' + q + 'W'] ? V(...p['f' + q + 'W']).applyMatrix4(inv) : V(...(p['f' + q] || [s * .16, .07, 0])), kn = reach(Hp, F, L.legL, V(s * .45, .15, 1)), kc = kn.clone().add(kn.clone().sub(Hp.clone().lerp(F, .5)).multiplyScalar(.75)); o.l.set(bez(Hp, kc, F), u => mix(L.rl, L.rl2, u) * (dv ? 1 + .15 * Math.sin(Math.PI * clamp(u * 1.8 - .7)) : 1), V(1, 0, 0)); o.ft.position.copy(F).add(V(0, .0, .05)); o.ft.rotation.set(p['a' + q] || 0, s * .25, 0); }
+    }
+    if (this.tail) { const w = t * 3, b = hip.clone().add(V(0, .02, -.14).applyEuler(this.torso.rotation)), at = u => V(b.x + .95 * Math.sin(u * 1.5) + Math.sin(w - u * 3.4) * .13 * u, b.y - .16 * Math.sin(u * 3.1) + .62 * u ** 2.4 + Math.cos(w - u * 3) * .07 * u, b.z - .2 * u); this.tail.set(at, u => .038 * (1 - u * .45)); this.tip.position.copy(at(1)); this.tip.quaternion.setFromUnitVectors(V(0, 1, 0), at(1).sub(at(.94)).normalize()); }
+    if (this.cape) this.setCape(p, t, M);
+    if (this.locks) for (const [i, k] of this.locks.entries()) { const w = (p.wind || 0) * (.6 + .4 * Math.sin(t * 13 + i * 1.7)), b = (p.bounce || 0) * Math.sin(i * 2.1 + t * 25) * .3, e = k.E.clone().add(V(b * .06, w * .09 + (p.hairUp || 0) * .2 * (k.E.y > .3 ? 1 : 0), -w * .2)); k.T.set(bez(k.A, k.m, e), k.rr); }
+    drawFace(this.fx, this.exx, this.kind, L, { ...FACE, ...(p.face || {}) }); this.ft.needsUpdate = this.et.needsUpdate = true; if (dv) this.fm.emissiveIntensity = p.glow ?? 1;
+  }
+  setCape(p, t, M) {
+    const { nx, ny } = this, n = (nx + 1) * (ny + 1), P = this.cape.geometry.attributes.position, w = p.wind ?? .3, sp = p.spread || 0, len = p.capeLen || 1.25, fall = p.fall ?? 1, v = V();
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const a = i / nx * 2 - 1, u = j / ny, W = mix(.29, mix(.52, 1.35, sp), u ** .8), wave = Math.sin(a * 7 + t * 5 * (1 + w) - u * 3) * .05 * u + Math.sin(u * 7 - t * 9 + a * 2) * .11 * w * u, scal = .06 * Math.abs(Math.sin(a * Math.PI * 2.5)) * (u > .85 ? (u - .85) / .15 : 0);
+      v.set(a * W, .66 - .02 * a * a, -.17 + a * a * .16 * (1 - u)).applyMatrix4(M); v.y -= (u * len * fall - scal) * (1 - .55 * w) - sp * .55 * u * Math.abs(a) ** 1.5 + (1 - fall) * -.0; v.z -= u * (.1 + w * .85 * len) + wave; v.x += wave * .5 + (p.capeX || 0) * u; if (p.floor !== undefined && v.y < p.floor) { v.z -= (p.floor - v.y) * .6; v.y = p.floor + .01; }
+      const k = j * (nx + 1) + i; P.setXYZ(k, v.x, v.y, v.z + .012); P.setXYZ(n + k, v.x, v.y, v.z - .012);
+    }
+    P.needsUpdate = true; this.cape.geometry.computeVertexNormals();
+  }
+}

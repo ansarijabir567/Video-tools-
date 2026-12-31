@@ -8,3 +8,4 @@ projects/
 *.tar.gz
 # HyperFrames per-render state
 **/.hyperframes/video-state.json
+film3d/node_modules
