@@ -116,3 +116,8 @@ export class Post {
     u.nf.value.set(cam.near, cam.far); u.foc.value = o.focus ?? 5; u.ap.value = o.ap ?? 0; u.t.value = o.t ?? 0; u.vig.value = o.vig ?? .55; u.bloom.value = o.bloom ?? .7; u.tint.value.set(...(o.tint || [1, 1, 1])); u.flash.value = o.flash ?? 0; u.dark.value = o.dark ?? 0; u.smear.value.set(...(o.smear || [0, 0])); this.pass(this.fin, null);
   }
 }
+
+/** Let a character be cut by one world plane (ink included). Returns the plane; constant 1e3 = whole. */
+export function clippable(g) {
+  const p = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e3), seen = new Map(); g.traverse(o => { if (!o.material) return; const one = m => { if (seen.has(m)) return seen.get(m); let q = m; if (m.isShaderMaterial) { q = m.clone(); q.clipping = true; q.vertexShader = m.vertexShader.replace('void main(){', '\n#include <clipping_planes_pars_vertex>\nvoid main(){').replace('gl_Position=p; }', 'gl_Position=p; vec4 mvPosition=mv;\n#include <clipping_planes_vertex>\n}'); q.fragmentShader = m.fragmentShader.replace('void main(){', '\n#include <clipping_planes_pars_fragment>\nvoid main(){\n#include <clipping_planes_fragment>\n'); } q.clippingPlanes = [p]; seen.set(m, q); return q; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); return p;
+}

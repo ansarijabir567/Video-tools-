@@ -11,7 +11,7 @@ Code-only 3D (three.js in headless Chromium, software rendering). Deterministic:
 
 Run `npm install` here first. Render segments in parallel, join them with ffmpeg, then add `mix.wav`.
 
-## Episode 1, complete (about 75 s)
+## Episode 1, complete (about 82 s)
 
 Six scenes played as long takes: roof to window, bedtime, the window, the bargain, the kitchen, the shadow.
 
@@ -20,3 +20,5 @@ Six scenes played as long takes: roof to window, bedtime, the window, the bargai
 - `src/ep01.js` acting, cameras and captions
 - `src/chars.js` also has Dadaji, Mummy, half-devil Mastu, the cat and the false teeth; `src/sets.js` the kitchen, rocking chair and smoke
 - `src/sheet.js` character turnaround (`--t=0,1,2,3,4,5`)
+
+`draw(T)` takes film time. Story time in `plan.json` is film time plus `skip`, held still for two inserted beats: the clock (`clock` s, at `window`) and the slow change into half a devil (`morphLen` s, at `merge`). `--t=-1` draws the cover picture.
