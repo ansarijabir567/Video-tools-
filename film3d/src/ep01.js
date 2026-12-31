@@ -146,9 +146,20 @@ function captions(t) {
 }
 /** Film time -> cut time through plan.warp, then -> story time plus the two inserted beats. */
 const warp = F => { const W = data.warp; let i = 0; while (i < W.length - 2 && F >= W[i + 1][0]) i++; const [a, b] = W[i], [p, q] = W[i + 1]; return b + (q - b) * (F - a) / (p - a); };
+/** Cover pictures: draw(-1) the devil over Mastu, who holds his laugh; draw(-2) the half face. Keep faces and words inside y 240-1680 (grids crop to 3:4). */
+function cover(n) {
+  const k = out.width / 1080;
+  if (n < 2) { now = 1.6; outside(1.5); const y = 8.62, o = m.g.parent; A.s.add(m.g); m.g.visible = true; banner.visible = false;
+    shot(0, [0, y + 1.15, 4.2], [0, y + 1.36, -3], 44, -.05); moonTo(A, [3, 37, -105]); A.aim(V(-.45, .6, 1.2), V(0, y, -1)); RIM.amt.value = 1.5;
+    dA.set({ pos: [0, y - .06, -2.2], s: 1.13, hip: .97, lean: .3, head: [.12, 0, .07], hl: [.74, 1.0, .5], hr: [-.74, 1.0, .5], curl: .22, fl: [.28, .08, 0], fr: [-.28, .08, 0], wind: .7, spread: 1, capeLen: 1.4, glow: 2.2, face: { mouth: .95, smile: 1.2, ang: 1.1, brow: -.4 } }, 1.5);
+    m.set({ pos: [0, y - .22, 1.2], s: .58, legs: false, hip: .62, lean: .05, head: [-.06, .05, -.07], hl: [.1, 1.0, .56], hr: [-.1, .95, .58], curl: .12, palm: [0, 0, -1], hairUp: .4, face: { mouth: 0, smile: .9, eyeS: 1.22, pupil: .72, brow: 1.1, ang: -.9, blush: 1.7, sweat: 1, ly: .35 } }, 1.5);
+    P.render(A.s, cam, { t: 1.5, focus: 4.6, ap: .12, vig: .8, bloom: .42, tint: [1, .93, 1] }); o.add(m.g); banner.visible = true; x2.drawImage(R.domElement, 0, 0); { const g = x2.createLinearGradient(0, 1500 * k, 0, 1880 * k); g.addColorStop(0, '#14062a00'); g.addColorStop(1, '#14062aff'); x2.fillStyle = g; x2.fillRect(0, 1500 * k, out.width, out.height); } words('हँसा तो गया!', 1625, 178, k); }
+  else { now = 49.4; bargain(38.55); x2.drawImage(R.domElement, 0, 0); words('आधा मैं,', 1390, 140, k, 1, 1, '#fff'); words('आधा शैतान!', 1590, 180, k, 1, 1, '#ffd92e'); }
+  return out;
+}
 export function draw(F) {
   now = F; const T = F < 0 ? -1 : warp(F);
-  if (F < 0) { const k = out.width / 1080; now = 49.40; bargain(38.55); x2.drawImage(R.domElement, 0, 0); words('रात 12 बजे', 1400, 118, k, 1, 1, '#fff'); words('मत हँसना!', 1650, 190, k, 1, 1, '#ffd92e'); return out; } // cover picture
+  if (F < 0) return cover(-F);
   let t = T + c.skip, fn, a = -1; if (t >= c.window) { a = t - c.window; if (a < c.clock) t = c.window + a; else { t -= c.clock; a = -1; } }
   if (a < 0 && t >= c.merge) { const u = t - c.merge; if (u < c.morphLen) { t = c.merge; a = u; fn = bargain; } else t -= c.morphLen; }
   if (!fn) fn = a >= 0 ? bedtime : t < c.room ? outside : t < c.window ? bedtime : t < c.merge ? windowScene : t < c.kitchen ? bargain : t < c.bed2 ? kitchenScene : lastScene; fn(t, a); x2.drawImage(R.domElement, 0, 0); if (a < 0) captions(t); return out;
