@@ -32,5 +32,5 @@ Six scenes played as long takes: roof to window, bedtime, the window, the bargai
 - `src/crowd.js` ghosts, tiny devils, popcorn, papers. The film ends on a cliffhanger (`twist`) for episode 3. `--t=-1` draws the cover.
 
 ## Episode 3
-Two Papas, three questions, a rolling pin. `src/ep03.js` is a list of 37 shots, each with its own camera angle (`cam(from, to, a, b, focus)`), light mood (`light('lamp' | 'hell' | ...)`) and poses. `ep03/plan.json` holds the times.
-Run from `film3d/`: `ep03/data.py WORK_DIR`, then `ep03/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep03.js`. `--t=-1` draws the cover. Full size takes about 2.5 s a frame on one process; render four parts at once and join them.
+Two Papas, three questions, and a chase over the roofs on a flying rolling pin. `src/ep03.js`: `SHOTS` are the kitchen shots in story time, each with its own angle (`cam`, or `orbit` to turn round a point); `dive`, `dropShot` and `skyScene` are scenes inserted between them. `ep03/plan.json` `edit` says what plays when; `ep03/edit.py` turns story time ("sky+1.5" = 1.5 s into that scene) into film time.
+Run from `film3d/`: `ep03/data.py WORK_DIR`, `ep03/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep03.js`. `--t=-1` draws the cover. Render four parts at once and join them.

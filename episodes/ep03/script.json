@@ -61,7 +61,7 @@
    "who": "mummy",
    "text": "तीन सवाल! जो नकली निकला… सीधा पाताल!",
    "gap": 0.3,
-   "say": "[stern, commanding] तीन सवाल! [menacing] जो नकली निकला... सीधा पाताल!"
+   "say": "[furious, commanding, loud] तीन सवाल! [low, menacing] जो नकली निकला... [shouting] सीधा पाताल!"
   },
   {
    "id": "s1",
@@ -117,7 +117,7 @@
    "who": "papa",
    "text": "मैं धोऊँगा! तुम आराम करो!",
    "gap": 0.3,
-   "say": "[sweetly, charming] मैं धोऊँगा! तुम आराम करो!"
+   "say": "[overly sweet, charming, laughing] मैं धोऊँगा! तुम आराम करो!"
   },
   {
    "id": "r2",
@@ -131,7 +131,7 @@
    "who": "mummy",
    "text": "आख़िरी सवाल… मैं मोटी लग रही हूँ?",
    "gap": 0.3,
-   "say": "[slow, dangerous] आख़िरी सवाल... [very softly] मैं मोटी लग रही हूँ?"
+   "say": "[slow, dangerous, smiling] आख़िरी सवाल... [sweet, playful, teasing] मैं मोटी लग रही हूँ?"
   },
   {
    "id": "f3",
@@ -159,7 +159,7 @@
    "who": "mummy",
    "text": "इतना अच्छा पति, असली हो ही नहीं सकता!",
    "gap": 0.3,
-   "say": "[shouting, triumphant] इतना अच्छा पति, असली हो ही नहीं सकता!"
+   "say": "[building anger, shouting, triumphant] इतना अच्छा पति... असली हो ही नहीं सकता!"
   },
   {
    "id": "f4",
@@ -167,6 +167,27 @@
    "text": "पकड़ा गया! हा हा हा!",
    "gap": 0.3,
    "say": "[sinister] पकड़ा गया! [evil laugh] हा हा हा हा!"
+  },
+  {
+   "id": "e1",
+   "who": "evil",
+   "text": "अरे बाप रे!",
+   "gap": 0.3,
+   "say": "[panicked, shouting] अरे बाप रे!"
+  },
+  {
+   "id": "e2",
+   "who": "evil",
+   "text": "बेलन भी उड़ता है?!",
+   "gap": 0.3,
+   "say": "[panicked, screaming] बेलन भी उड़ता है?!"
+  },
+  {
+   "id": "m4",
+   "who": "mastu",
+   "text": "मम्मी तो शैतान से भी ख़तरनाक है!",
+   "gap": 0.3,
+   "say": "[amazed, excited] मम्मी तो शैतान से भी ख़तरनाक है!"
   },
   {
    "id": "q8",

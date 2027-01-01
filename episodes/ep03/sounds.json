@@ -56,10 +56,29 @@
    18.0,
    "Seamless continuous deep low warm horror drone, steady sub bass rumble with a slow gentle throb, constant volume, no melody, no hits",
    true
+  ],
+  [
+   "burst",
+   1.8,
+   "Wooden window shutters burst open violently with light glass shatter, one single powerful hit, cinematic, warm, no music"
+  ],
+  [
+   "fly",
+   3.0,
+   "Huge cinematic fly-by: a deep airy swoosh of a flying creature diving past the camera, soft low wind, no music"
+  ],
+  [
+   "comet",
+   2.2,
+   "Cartoon falling from the sky, descending airy whistle with low rumble, playful, no impact, no music"
   ]
  ],
  "music": {
   "ms": 80000,
   "prompt": "Instrumental underscore for a spooky comedy cartoon short. Warm deep low drone from start to end. Over it a playful sneaky pizzicato and soft celesta motif in A minor, tiptoe feel at 92 bpm, with a gentle hint of Indian bansuri and soft tabla. Mysterious, cozy, funny, like a comic interrogation scene that slowly builds suspense. Steady soft volume, lots of space for dialogue. No big hits, no vocals."
+ },
+ "music2": {
+  "ms": 15000,
+  "prompt": "Instrumental cinematic comedy chase cue, 140 bpm, D minor. Driving dhol and tabla, galloping low strings, playful brass stabs and heroic bansuri melody, Bollywood action film energy, deep bass. Starts immediately at full energy with no intro, builds for twelve seconds to one big final hit, then short tail. No vocals."
  }
 }

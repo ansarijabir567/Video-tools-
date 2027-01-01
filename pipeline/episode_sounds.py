@@ -13,4 +13,5 @@ def take(name, url, body):
     except urllib.error.HTTPError as x: print(name, "FAILED", x.code, x.read().decode()[:300])
 with ThreadPoolExecutor(2) as e:
     for n, d, text, *loop in spec["effects"]: e.submit(take, n, "sound-generation", dict(text=text, duration_seconds=d, prompt_influence=.5, **({"loop": True} if loop else {})))
-    if "music" in spec: e.submit(take, "music", "music", dict(prompt=spec["music"]["prompt"], music_length_ms=spec["music"]["ms"], force_instrumental=True))
+    for m in ("music", "music2"):
+        if m in spec: e.submit(take, m, "music", dict(prompt=spec[m]["prompt"], music_length_ms=spec[m]["ms"], force_instrumental=True))
