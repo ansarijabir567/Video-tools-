@@ -20,8 +20,8 @@ def hit(n, at, g, out=.3, cut=None, start=0, peak=True):
     y = x[:max(0, N - k)]; fx[k:k + len(y)] += y
 hit("thunder", .12, 2, 1.2); hit("thunder", 1.8, -5, 1.2); hit("slam", 8.45, -3, .6, 1.2); hit("tick", 23.9, -8, .2, .9, 0, False)
 hit("bonk", c["lamp"] + .08, -7); hit("tick", 36.1, -7, .3, 2.2, 0, False); hit("drip", c["drip"], -1)
-hit("reveal", c["horns"], 3, 1.5, 3); hit("rush", 51.05, 2, .4); hit("power", 51.8, 2, .5); hit("swing", c["bonk"] - .08, 2, .1); hit("bonk", c["bonk"], 7); hit("rush", 54.6, -4, .4, 1.2); hit("slam", c["slam"], 6, .5); hit("bonk", 56.05, -9)
-hit("ring", c["ring"], -2, .15, 1.75, 0, False); hit("thunder", 70.0, -1, 1.5); hit("reveal", c["eyes"], 6, .6)
+hit("reveal", c["horns"], 1, 1.5, 3); hit("rush", 51.05, 2, .4); hit("power", 51.8, 2, .5); hit("swing", c["bonk"] - .08, 2, .1); hit("bonk", c["bonk"], 7); hit("rush", 54.6, -4, .4, 1.2); hit("slam", c["slam"], 6, .5); hit("bonk", 56.05, -9)
+hit("ring", c["ring"], -2, .15, 1.75, 0, False); hit("thunder", 70.0, -1, 1.5); hit("reveal", c["eyes"], 2, .6)
 def loop(n):
     x = load(n); f = SR; o = x[:-f].copy(); r = np.linspace(0, 1, f)[:, None]; o[:f] = o[:f]*np.sqrt(r) + x[-f:]*np.sqrt(1 - r); x = np.tile(o, (N//len(o) + 2, 1))[:N]; return x/np.sqrt((x**2).mean())
 def hush(*spans):
@@ -29,7 +29,7 @@ def hush(*spans):
     for a, b, back in spans: y = np.minimum(y, np.interp(t, [a - .15, a, b, b + back], [1, 0, 0, 1]))
     return y[:, None]
 mus = load("music"); mus = np.pad(mus, ((0, max(0, N - len(mus))), (0, 0)))[:N]; mus /= np.sqrt((mus**2).mean())
-still = hush((36.1, 38.3, .5), (47.95, c["horns"] - .03, .1), (c["bonk"] - .3, c["bonk"] - .02, .1), (c["slam"] + .75, 56.5, .8), (61.6, 63.9, .7), (67.15, 67.9, .6), (c["eyes"] - .55, c["eyes"] - .02, .08))
+still = .22 + .78*hush((36.1, 38.3, .5), (47.95, c["horns"] - .03, .1), (c["bonk"] - .3, c["bonk"] - .02, .1), (c["slam"] + .75, 56.5, .8), (61.6, 63.9, .7), (67.15, 67.9, .6), (c["eyes"] - .55, c["eyes"] - .02, .08))
 tune = np.minimum(still, hush((46.6, 48.9, .8), (c["slam"], 56.6, 1.5), (61.5, D + 1, 1)))
 sp = np.sqrt(np.convolve((voc**2).mean(1), np.ones(9600)/9600, "same")); sp = np.clip(sp/.05, 0, 1)[:, None]
 bed = loop("bed")*V*q((0, dB(-9)), (2, dB(-12)), (15.5, dB(-13)), (47, dB(-10)), (48.4, dB(-5)), (55, dB(-6)), (56.6, dB(-16)), (61, dB(-15)), (64, dB(-9)), (71, dB(-7)), (75, dB(-5)), (D, dB(-5)))*still*(1 - .3*sp)
