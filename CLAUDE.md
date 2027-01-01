@@ -27,6 +27,7 @@ Line used in bios and banner: "डर से जीतने निकला ह
 - Cut repeated or stumbled takes and keep the fresh one; cut half-words at word boundaries.
 - Output: one file, H.264 12 Mbps (~140 MB for 90 s), -14 LUFS. No small copy unless asked.
 - Insta and FB share one caption; YouTube gets its own title, description and tags.
+- Cartoon channel: always put its name "Masti Nagar Animation" first in the YouTube tags, and #MastiNagarAnimation in the hashtags. Give everything in copy-paste blocks.
 - Thumbnail/cover 9:16: the creator's frame plus bold Hindi text in coloured boxes, side rim lights; never text over the face.
 - Give a rating out of 10 at the end, with what would raise it.
 

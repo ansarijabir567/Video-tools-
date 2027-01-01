@@ -14,10 +14,10 @@
 👇 कमेंट में बताओ: असली पापा कौन है? घर वाला या फ़ोन वाला?
 🔔 अगला एपिसोड देखने के लिए सब्सक्राइब करें!
 
-#shorts #comedy #hindicartoon #horrorcomedy #mastinagar
+#shorts #comedy #hindicartoon #horrorcomedy #mastinagar #MastiNagarAnimation
 
 **टैग**
-masti nagar, masti nagar ep 3, masti nagar episode 3, asli papa kaun, do papa, hindi cartoon, horror comedy cartoon, bhoot wala cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, husband wife comedy, mummy papa comedy, pati patni comedy, 3d animation hindi, hindi kahani, family comedy, desi comedy, मस्ती नगर, मस्ती नगर एपिसोड 3, हिंदी कार्टून
+Masti Nagar Animation, masti nagar, masti nagar ep 3, masti nagar episode 3, asli papa kaun, do papa, hindi cartoon, horror comedy cartoon, bhoot wala cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, husband wife comedy, mummy papa comedy, pati patni comedy, 3d animation hindi, hindi kahani, family comedy, desi comedy, मस्ती नगर, मस्ती नगर एपिसोड 3, हिंदी कार्टून
 
 ## Instagram + Facebook (एक ही कैप्शन)
 घर में दो-दो पापा! 😱 मम्मी के तीन सवाल… और एक सीधा पाताल! 😂
@@ -30,7 +30,7 @@ masti nagar, masti nagar ep 3, masti nagar episode 3, asli papa kaun, do papa, h
 
 🔔 अगला एपिसोड देखने के लिए पेज को फ़ॉलो करें!
 
-#horrorcomedy #hindicomedy #desicomedy #hindicartoon #mastinagar
+#horrorcomedy #hindicomedy #desicomedy #hindicartoon #mastinagar #MastiNagarAnimation
 
 ## पिन करने वाला कमेंट
 असली पापा कौन है? 😱 "घर वाला" या "फ़ोन वाला" लिखो 👇 (जवाब एपिसोड 4 में)

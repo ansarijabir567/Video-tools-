@@ -13,10 +13,10 @@
 👇 कमेंट में बताओ: असली पापा कौन है? आगे वाला या फ़्रिज वाला?
 🔔 अगला एपिसोड देखने के लिए सब्सक्राइब करें!
 
-#shorts #comedy #hindicartoon #horrorcomedy #mastinagar
+#shorts #comedy #hindicartoon #horrorcomedy #mastinagar #MastiNagarAnimation
 
 **टैग**
-masti nagar, masti nagar ep 2, masti nagar episode 2, hindi cartoon, horror comedy cartoon, bhoot wala cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, husband wife comedy, mummy papa comedy, sarkari daftar comedy, 3d animation hindi, hindi kahani, family comedy, desi comedy, मस्ती नगर, मस्ती नगर एपिसोड 2, हिंदी कार्टून
+Masti Nagar Animation, masti nagar, masti nagar ep 2, masti nagar episode 2, hindi cartoon, horror comedy cartoon, bhoot wala cartoon, funny cartoon hindi, comedy cartoon, hindi comedy, husband wife comedy, mummy papa comedy, sarkari daftar comedy, 3d animation hindi, hindi kahani, family comedy, desi comedy, मस्ती नगर, मस्ती नगर एपिसोड 2, हिंदी कार्टून
 
 ## Instagram + Facebook (एक ही कैप्शन)
 रात के दो बजे मम्मी फ़्रिज के अंदर चली गई… 😱😂
@@ -29,7 +29,7 @@ masti nagar, masti nagar ep 2, masti nagar episode 2, hindi cartoon, horror come
 
 🔔 अगला एपिसोड देखने के लिए पेज को फ़ॉलो करें!
 
-#horrorcomedy #hindicomedy #desicomedy #hindicartoon #mastinagar
+#horrorcomedy #hindicomedy #desicomedy #hindicartoon #mastinagar #MastiNagarAnimation
 
 ## पिन करने वाला कमेंट
 असली पापा कौन है? 😱 "आगे वाला" या "फ़्रिज वाला" लिखो 👇 (जवाब एपिसोड 3 में)
