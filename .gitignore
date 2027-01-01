@@ -11,3 +11,5 @@ projects/
 
 # downloaded RNNoise models (see 02b_level_voice.py)
 pipeline/models/
+film3d/node_modules
+__pycache__/

@@ -1,0 +1,215 @@
+{
+ "title": "असली पापा कौन?",
+ "eleven": {
+  "model": "eleven_v3",
+  "cast": {
+   "mastu": {
+    "voice": "BFNscmhmWcKCrLj7X2Qw"
+   },
+   "shaitan": {
+    "voice": "h9T2LVqn08GUmYXqjOIE",
+    "semi": -2,
+    "fx": "aecho=0.8:0.6:28:0.22,bass=g=3,"
+   },
+   "mummy": {
+    "voice": "Rg5w9usCZCJdEdW501zk"
+   },
+   "papa": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -1
+   },
+   "papa2": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -1.6
+   },
+   "evil": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -5,
+    "fx": "aecho=0.8:0.6:34:0.3,bass=g=5,"
+   },
+   "fone": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -1,
+    "fx": "highpass=f=420,lowpass=f=3200,"
+   }
+  }
+ },
+ "lines": [
+  {
+   "id": "a1",
+   "who": "papa",
+   "text": "असली पापा मैं हूँ!",
+   "gap": 0.3,
+   "say": "[shouting, angry] असली पापा मैं हूँ!"
+  },
+  {
+   "id": "a2",
+   "who": "papa2",
+   "text": "असली पापा मैं हूँ!",
+   "gap": 0.3,
+   "say": "[shouting, desperate] असली पापा... मैं हूँ!"
+  },
+  {
+   "id": "q1",
+   "who": "mummy",
+   "text": "एक ही काफ़ी परेशान करता था… अब दो-दो?",
+   "gap": 0.3,
+   "say": "[exasperated] एक ही काफ़ी परेशान करता था... [shocked] अब दो-दो?"
+  },
+  {
+   "id": "q2",
+   "who": "mummy",
+   "text": "तीन सवाल! जो नकली निकला… सीधा पाताल!",
+   "gap": 0.3,
+   "say": "[stern, commanding] तीन सवाल! [menacing] जो नकली निकला... सीधा पाताल!"
+  },
+  {
+   "id": "s1",
+   "who": "shaitan",
+   "text": "इनमें से एक को मैं जानता हूँ!",
+   "gap": 0.3,
+   "say": "[whispering, terrified] इनमें से एक को... मैं जानता हूँ!"
+  },
+  {
+   "id": "m1",
+   "who": "mastu",
+   "text": "किसको?",
+   "gap": 0.3,
+   "say": "[whispering, curious] किसको?"
+  },
+  {
+   "id": "s2",
+   "who": "shaitan",
+   "text": "बता दिया, तो वो मुझे खा जाएगा!",
+   "gap": 0.3,
+   "say": "[whispering, terrified] बता दिया... तो वो मुझे खा जाएगा!"
+  },
+  {
+   "id": "q3",
+   "who": "mummy",
+   "text": "पहला सवाल! हमारी शादी की तारीख़?",
+   "gap": 0.3,
+   "say": "[stern] पहला सवाल! हमारी शादी की तारीख़?"
+  },
+  {
+   "id": "f1",
+   "who": "papa",
+   "text": "बारह फ़रवरी! शाम सात बजकर दस मिनट!",
+   "gap": 0.3,
+   "say": "[confident, quick, proud] बारह फ़रवरी! शाम सात बजकर दस मिनट!"
+  },
+  {
+   "id": "r1",
+   "who": "papa2",
+   "text": "अं… सर्दी थी… शायद?",
+   "gap": 0.3,
+   "say": "[nervous, unsure] अं... सर्दी थी... [hopeful] शायद?"
+  },
+  {
+   "id": "q4",
+   "who": "mummy",
+   "text": "दूसरा सवाल! बर्तन कौन धोएगा?",
+   "gap": 0.3,
+   "say": "[stern] दूसरा सवाल! बर्तन कौन धोएगा?"
+  },
+  {
+   "id": "f2",
+   "who": "papa",
+   "text": "मैं धोऊँगा! तुम आराम करो!",
+   "gap": 0.3,
+   "say": "[sweetly, charming] मैं धोऊँगा! तुम आराम करो!"
+  },
+  {
+   "id": "r2",
+   "who": "papa2",
+   "text": "सुबह धो दूँगा… पक्का!",
+   "gap": 0.3,
+   "say": "[yawning, lazy] सुबह धो दूँगा... [insisting] पक्का!"
+  },
+  {
+   "id": "q5",
+   "who": "mummy",
+   "text": "आख़िरी सवाल… मैं मोटी लग रही हूँ?",
+   "gap": 0.3,
+   "say": "[slow, dangerous] आख़िरी सवाल... [very softly] मैं मोटी लग रही हूँ?"
+  },
+  {
+   "id": "f3",
+   "who": "papa",
+   "text": "तुम तो परी हो!",
+   "gap": 0.3,
+   "say": "[flattering, romantic] तुम तो परी हो!"
+  },
+  {
+   "id": "m2",
+   "who": "mastu",
+   "text": "पापा… भागो!",
+   "gap": 0.3,
+   "say": "[whispering, panicked] पापा... भागो!"
+  },
+  {
+   "id": "q6",
+   "who": "mummy",
+   "text": "तारीख़ याद है… बर्तन धोता है… तारीफ़ भी करता है…",
+   "gap": 0.3,
+   "say": "[suspicious, slow] तारीख़ याद है... बर्तन धोता है... तारीफ़ भी करता है..."
+  },
+  {
+   "id": "q7",
+   "who": "mummy",
+   "text": "इतना अच्छा पति, असली हो ही नहीं सकता!",
+   "gap": 0.3,
+   "say": "[shouting, triumphant] इतना अच्छा पति, असली हो ही नहीं सकता!"
+  },
+  {
+   "id": "f4",
+   "who": "evil",
+   "text": "पकड़ा गया! हा हा हा!",
+   "gap": 0.3,
+   "say": "[sinister] पकड़ा गया! [evil laugh] हा हा हा हा!"
+  },
+  {
+   "id": "q8",
+   "who": "mummy",
+   "text": "चल, पाताल!",
+   "gap": 0.3,
+   "say": "[battle cry, shouting] चल... पाताल!"
+  },
+  {
+   "id": "r3",
+   "who": "papa2",
+   "text": "तुमने मुझे पहचान लिया!",
+   "gap": 0.3,
+   "say": "[emotional, touched] तुमने मुझे पहचान लिया!"
+  },
+  {
+   "id": "q9",
+   "who": "mummy",
+   "text": "पंद्रह साल से झेल रही हूँ… पहचानूँगी नहीं?",
+   "gap": 0.3,
+   "say": "[warm, teasing] पंद्रह साल से झेल रही हूँ... पहचानूँगी नहीं?"
+  },
+  {
+   "id": "t1",
+   "who": "fone",
+   "text": "सुनो… मैं दफ़्तर में ही फँसा हूँ! सुबह आऊँगा!",
+   "gap": 0.3,
+   "say": "[tired, on the phone] सुनो... मैं दफ़्तर में ही फँसा हूँ! सुबह आऊँगा!"
+  },
+  {
+   "id": "m3",
+   "who": "mastu",
+   "text": "तो फिर… ये कौन है?",
+   "gap": 0.3,
+   "say": "[scared, whispering] तो फिर... ये कौन है?"
+  },
+  {
+   "id": "r4",
+   "who": "evil",
+   "text": "बर्तन… सुबह धो दूँगा!",
+   "gap": 0.3,
+   "say": "[sinister, slow, whispering] बर्तन... सुबह... धो दूँगा!"
+  }
+ ],
+ "end": 1
+}

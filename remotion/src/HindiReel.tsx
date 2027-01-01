@@ -2,6 +2,7 @@ import React from 'react';
 import {loadFont} from '@remotion/fonts';
 import {CallToAction, ctaTapTimes} from './CallToAction';
 import {Overlay, Overlays, Punch, PushIn, punchTransform} from './Overlays';
+import {Watermark} from './Watermark';
 
 // Poppins (SIL Open Font License), loaded from the public dir: fonts/poppins-*.woff2
 for (const w of [700, 800, 900]) {
@@ -38,6 +39,8 @@ export type ReelProps = {
   captionStyle?: 'pop' | 'smooth' | 'simple'; // 'simple': one plain line, white with a thin dark edge, quick fade (looks hand-made)
   splits?: {at: number; dur: number; shift?: number; cut?: boolean}[]; // split screen: the video slides down by `shift` px, a B-roll panel fills the top // 'smooth': soft fade/slide word reveal, thin outline (default 'pop') // per-keyword colours, e.g. {'दवा': '#5CFF8A'}
   cta?: {start: number; duration: number; top: number}; // Like / Subscribe / Follow banner
+  logo?: string;            // channel logo in the public dir: corner watermark + banner
+  channelName?: string;     // shown in the banner
   sfxVolume?: {whoosh?: number; pop?: number; shutter?: number; cta?: number};
   keywordPops?: boolean;    // pop sound on keywords (default true)
   overlays?: Overlay[];     // motion-graphic B-roll (Overlays.tsx)
@@ -213,8 +216,9 @@ export const HindiReel: React.FC<ReelProps> = (p) => {
           <Audio src={staticFile(p.sfx!.pop!)} volume={p.sfxVolume?.cta ?? 0.2} />
         </Sequence>
       ))}
+      {p.logo ? <Watermark logo={p.logo} hide={p.cta} /> : null}
       {p.cta ? <CallToAction start={p.cta.start} duration={p.cta.duration} top={p.cta.top}
-        font={p.captionFont ?? 'Poppins, sans-serif'} /> : null}
+        font={p.captionFont ?? 'Poppins, sans-serif'} logo={p.logo} channelName={p.channelName} /> : null}
 
       {/* Captions use the absolute timeline (no Sequence), so word times line up. */}
       {p.phrases.filter((ph) => now >= ph.start - 0.05 && now < ph.end + 0.15).map((ph) => (

@@ -47,6 +47,8 @@ Models needed: `ggml-small.bin` (`models/download-ggml-model.sh small`) and Sile
 - Delivery default: 2-pass H.264 High 4.2 at 12 Mbps (max 16), AAC 320k, the best upload for YouTube Shorts, Instagram and Facebook Reels (~75 MB/min).
 - Captions: Poppins ExtraBold (`remotion/fonts`, SIL OFL), word being spoken in yellow (`highlightColor`); `keywordColor` is optional.
 - Like / Subscribe / Follow banner (`remotion/src/CallToAction.tsx`): top of frame, 5.5 s, generic icons; move with `CTA_START=30`.
+- Channel branding: `remotion/brand/logo.png` is a watermark (top left) and appears in the banner with the channel name; override the name with `CHANNEL_NAME=...`.
+- Channel intro: `pipeline/make_intro.sh OUT_DIR` renders the 4 s intro, vertical and wide (`remotion/src/Intro.tsx`, sound in `intro_audio.py`).
 - SFX volumes in `05_render_reel.sh` → `sfxVolume` (whoosh 0.15, pop 0.3, shutter 0.18, CTA taps 0.2).
 - Short pieces: `02_cut_and_transition.py --hard-cut-last 6` turns the last 6 joins into clean cuts (no dissolve, no whoosh).
   Dissolving a punched-in shot into a normal one shows a double image, which looks like a glitch on quick cuts.
@@ -80,3 +82,4 @@ PROPS_READY=1 pipeline/05_render_reel.sh PROJECT final_reel.mp4   # uses the pro
 | `HindiReel` props | `overlays`, `punches`, `sfxEvents` (any sound at any time), `keywordPops` |
 
 Clean Hindi transcripts of quiet phone audio: Whisper `large-v3` (`models/download-ggml-model.sh large-v3`), speech chunks transcribed one by one.
+- Animated episodes: `episodes/` (scripts, channel plan), render with `pipeline/make_episode.sh` (offline Hindi voices: Kokoro, Apache-2.0).

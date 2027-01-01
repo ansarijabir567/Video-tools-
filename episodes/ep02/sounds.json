@@ -1,0 +1,15 @@
+{
+ "effects": [
+  ["door", 3.0, "Old heavy fridge door slowly creaks open, followed by a deep cold eerie wind rushing out, cinematic horror, no music"],
+  ["fall", 2.6, "Long fast falling whoosh through a deep shaft, air rushing past, cinematic, no music"],
+  ["thud", 2.0, "One single heavy body landing thud on a stone floor with deep cinematic bass and short dust debris, no music"],
+  ["stamp", 1.0, "One single hard rubber stamp slammed on a wooden desk, close, punchy, dry"],
+  ["gate", 4.5, "Giant iron gate of the underworld bursts open with a deep cinematic boom and long rumbling echo, no music"],
+  ["slap", 0.8, "One single comedic hand slap, sharp, close, dry"],
+  ["snap", 1.5, "One single finger snap with a magical reverberating shimmer tail"],
+  ["run", 1.5, "Bare feet running fast up stone stairs, getting closer, no music"],
+  ["evil", 5.0, "Dark cinematic horror reveal, deep sub bass hit followed by a low sinister drone slowly fading, no melody"],
+  ["bed", 20.0, "Seamless continuous deep low warm horror drone, steady sub bass rumble with a slow gentle throb, constant volume, no melody, no hits", true]
+ ],
+ "music": {"ms": 77000, "prompt": "Instrumental underscore for a spooky comedy cartoon short, calm and simple. A warm deep low drone runs continuously from start to end without any break. Over it a sparse, quiet, playful pizzicato and soft celesta motif in A minor, slow tiptoe feel at 84 bpm, with a gentle hint of Indian bansuri. Mysterious, cozy, slightly funny. Steady soft volume, lots of space for dialogue. No drums, no big hits, no crescendo, no vocals."}
+}

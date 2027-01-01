@@ -1,0 +1,1 @@
+{ "name": "film3d", "private": true, "type": "module", "dependencies": { "three": "^0.180.0", "esbuild": "^0.25.0" } }

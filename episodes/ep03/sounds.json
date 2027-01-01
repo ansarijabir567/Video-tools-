@@ -1,0 +1,65 @@
+{
+ "effects": [
+  [
+   "slam",
+   2.0,
+   "Heavy old fridge door slams shut hard, deep cinematic impact, short tail, no music"
+  ],
+  [
+   "rush",
+   2.5,
+   "Supernatural fast whoosh, a demon lunging past the camera with deep growling air, cinematic, no music"
+  ],
+  [
+   "power",
+   2.5,
+   "Magical power up transformation, rising shimmering energy ending in a deep warm boom, cinematic, no music"
+  ],
+  [
+   "swing",
+   0.8,
+   "One single fast heavy wooden bat swing through the air, close, dry"
+  ],
+  [
+   "bonk",
+   1.0,
+   "One single big cartoon wooden rolling pin hit with a punchy bass impact, comedic, dry"
+  ],
+  [
+   "thunder",
+   3.0,
+   "Single cinematic thunder clap at night, deep and warm, short rumble, no rain, no music"
+  ],
+  [
+   "ring",
+   3.0,
+   "Old mobile phone vibrating and ringing with a soft simple ringtone on a wooden table in a silent room"
+  ],
+  [
+   "drip",
+   0.7,
+   "One single water drop falling in a silent echoing room"
+  ],
+  [
+   "reveal",
+   5.0,
+   "Dark cinematic horror reveal, deep sub bass hit followed by a low sinister drone slowly fading, no melody"
+  ],
+  [
+   "tick",
+   8.0,
+   "Old wall clock ticking slowly in a silent room, steady, close, tense, no music",
+   true
+  ],
+  [
+   "bed",
+   18.0,
+   "Seamless continuous deep low warm horror drone, steady sub bass rumble with a slow gentle throb, constant volume, no melody, no hits",
+   true
+  ]
+ ],
+ "music": {
+  "ms": 80000,
+  "prompt": "Instrumental underscore for a spooky comedy cartoon short. Warm deep low drone from start to end. Over it a playful sneaky pizzicato and soft celesta motif in A minor, tiptoe feel at 92 bpm, with a gentle hint of Indian bansuri and soft tabla. Mysterious, cozy, funny, like a comic interrogation scene that slowly builds suspense. Steady soft volume, lots of space for dialogue. No big hits, no vocals."
+ }
+}
