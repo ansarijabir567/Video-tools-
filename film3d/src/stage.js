@@ -1,5 +1,5 @@
 // Shared stage tools for episodes: camera takes, walk cycle, mouth levels, captions.
-import { THREE, V, K, clamp, mix, wob, RES, Post } from './kit.js';
+import { THREE, V, K, clamp, mix, smooth, wob, RES, Post } from './kit.js';
 export const S = { now: 0 }; let data;
 export function open(cv, dt) {
   data = dt; S.out = cv; S.x2 = cv.getContext('2d'); const g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; RES.set(cv.width, cv.height);
@@ -18,3 +18,12 @@ export function captions(hot, y = 1510) { const n = S.now, l = data.lines.find((
 export const present = () => { S.x2.drawImage(S.R.domElement, 0, 0); };
 /** Text painted on a card or board: rows of [text, y 0..1, size px, colour]. */
 export const board = (w, h, bg, rows, o = {}) => (x, W, H) => { x.fillStyle = bg; x.fillRect(0, 0, W, H); if (o.edge) { x.strokeStyle = o.edge; x.lineWidth = o.lw || 18; x.strokeRect(14, 14, W - 28, H - 28); } x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [t, y, s, c] of rows) { x.font = `${s}px F0, F1`; const m = x.measureText(t).width, k = Math.min(1, W * .9 / m); x.save(); x.translate(W / 2, y * H); x.scale(k, k); x.fillStyle = c || '#1d1a3a'; x.fillText(t, 0, 0); x.restore(); } };
+/** A button that pops in at film time `at`. */
+export function pill(txt, x, y, col, at, t) { const u = clamp((t - at) / .25); if (u <= 0) return; const c2 = S.x2, k = S.out.width / 1080, s = K(u, [[0, .5], [1, 1, 'b']]) * (1 + .05 * Math.sin((t - at) * 7) * smooth(.3, .6, t - at)); c2.save(); c2.translate(x * k, y * k); c2.scale(k * s, k * s); c2.globalAlpha = Math.min(1, u * 2); c2.font = '66px F0, F1'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; const w = c2.measureText(txt).width + 84; c2.shadowColor = 'rgba(0,0,0,.5)'; c2.shadowBlur = 24; c2.shadowOffsetY = 10; c2.fillStyle = col; c2.beginPath(); c2.roundRect(-w / 2, -62, w, 124, 62); c2.fill(); c2.shadowColor = 'transparent'; c2.lineWidth = 7; c2.strokeStyle = '#fff'; c2.stroke(); c2.fillStyle = '#fff'; c2.fillText(txt, 0, 7); c2.restore(); }
+/** Cut between shots: each is [start, [pos, look, fov, roll], [pos, look, fov, roll], focus point?]; or [start, { o: centre, r, a, h, f, roll: each [from, to], e }] to turn round a point.
+Returns the focus distance. */
+export const shots = (t, L, end, shake = 0) => { let i = L.length - 1; while (i && t < L[i][0]) i--; const [a, A, B, F] = L[i], b = L[i + 1]?.[0] ?? end; let k = clamp((t - a) / (b - a)); const e = A.e || 0; k = e ? 1 - (1 - k) ** e : mix(k, k * k * (3 - 2 * k), .6); let p, l, f, r;
+  if (Array.isArray(A)) { p = m3(A[0], B[0], k); l = m3(A[1], B[1], k); f = mix(A[2], B[2], k); r = mix(A[3] || 0, B[3] || 0, k); const z = A[4] || 1.2; p = p.map((v, i) => l[i] + (v - l[i]) * z); } else { const q = v => Array.isArray(v) ? mix(v[0], v[1], k) : v, an = q(A.a) * Math.PI / 180, R = q(A.r) * 1.14; l = A.o2 ? m3(A.o, A.o2, k) : A.o; p = [l[0] + Math.sin(an) * R, q(A.h), l[2] + Math.cos(an) * R]; f = q(A.f); r = q(A.roll || 0); }
+  shot(p, l, f, r, shake); const g = F || l; return Math.max(.4, Math.hypot(p[0] - g[0], p[1] - g[1], p[2] - g[2])); };
+/** [kind, local or story time, length] of a film time, from plan "edit". */
+export const where = (edit, t) => { let a = 0; for (const e of edit) { const d = e[0] === 'u' ? e[2] - e[1] : e[1]; if (t < a + d - 1e-6 || e === edit[edit.length - 1]) return [e[0], t - a + (e[0] === 'u' ? e[1] : 0), d]; a += d; } };

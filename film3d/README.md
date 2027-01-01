@@ -23,13 +23,11 @@ Six scenes played as long takes: roof to window, bedtime, the window, the bargai
 
 `draw(T)` takes film time. Story time in `plan.json` is film time plus `skip`, held still for two inserted beats: the clock (`clock` s, at `window`) and the slow change into half a devil (`morphLen` s, at `merge`). `--t=-1` draws the cover picture.
 
-## Episode 2, complete (76.6 s)
-
-- `ep02/plan.json` line times, captions, cues, all in film time (no warp); `ep02/sound.py EP02_WORK_DIR OUT_DIR` writes `mix.wav` and `data.json`
-- `src/ep02.js` acting and cameras; `src/sets2.js` fridge with stairs, the fall, the office below; `src/stage.js` shared camera, caption and walk tools for new episodes
-- `src/chars.js` also has Papa, the clerk (`BABU`), junior devils (`IMP`) and Queen Mummy (`{ queen: 1 }`); `sheet.js` shows them with data `{"set2":1}`
-- Final sound: `python3 pipeline/episode_sounds.py episodes/ep02 SOUNDS` (ElevenLabs effects, bed and tune, cached), then `ep02/mix.py WORK SOUNDS OUT.wav`. `ep02/sound.py` still makes `data.json` for the picture. The sound files are not in the repo; reuse them in later episodes instead of buying new takes.
-- `src/crowd.js` ghosts, tiny devils, popcorn, papers. The film ends on a cliffhanger (`twist`) for episode 3. `--t=-1` draws the cover.
+## Episode 2
+Papa follows Mummy through the fridge to the office below; she flies him home on her rolling pin.
+- `ep02/plan.json` line times, captions, cues in story time; `edit` inserts `hook` (the opening in the air), `stop` (time stands still), `sky` (the ride home) and `cta`. `ep02/edit.py` turns story time into film time.
+- `src/ep02.js` acting; cameras are cut lists for `shots` in `src/stage.js` (straight moves, or turns round a point). `src/sets2.js` fridge with stairs, the fall, the office.
+- Run from `film3d/`: `ep02/data.py WORK_DIR`, `ep02/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep02.js`. `bed`, `music`, `music2` and most effects are the Episode 3 files, reused. `--t=-1` draws the cover.
 
 ## Episode 3
 Two Papas, three questions, and a chase over the roofs on a flying rolling pin. `src/ep03.js`: `SHOTS` are the kitchen shots in story time, each with its own angle (`cam`, or `orbit` to turn round a point); `dive`, `dropShot` and `skyScene` are scenes inserted between them. `ep03/plan.json` `edit` says what plays when; `ep03/edit.py` turns story time ("sky+1.5" = 1.5 s into that scene) into film time.
