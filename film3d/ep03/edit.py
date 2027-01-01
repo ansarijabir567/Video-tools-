@@ -7,3 +7,4 @@ def film(plan, x):
         if name == e[0] and (name != "u" or e[1] <= t <= e[2]): return a + t - (e[1] if name == "u" else 0)
         a += d
     raise ValueError(x)
+def total(plan): return sum(e[2] - e[1] if e[0] == "u" else e[1] for e in plan["edit"])

@@ -2,8 +2,8 @@
 """Episode 3: mouth levels and caption times. Usage: ep03/data.py WORK_DIR  (run from film3d/); writes data.json and voc.npy"""
 import json, sys, os
 import numpy as np, soundfile as sf
-sys.path[:0] = [os.getcwd(), "ep03"]; from inst import *; from edit import film
-E = sys.argv[1]; plan = json.load(open("ep03/plan.json")); D = film(plan, plan["end"]); N = int(D*SR)
+sys.path[:0] = [os.getcwd(), "ep03"]; from inst import *; from edit import film, total
+E = sys.argv[1]; plan = json.load(open("ep03/plan.json")); D = total(plan); N = int(D*SR)
 v, a = sf.read(f"{E}/audio/voice.wav"); L = {l["id"]: l for l in json.load(open(f"{E}/timeline.json"))["lines"]}
 voc = np.zeros((N, 2)); env = {}; lines = []; S = []
 for i, at, who, txt in plan["lines"]:
