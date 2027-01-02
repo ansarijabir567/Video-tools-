@@ -28,7 +28,7 @@
 
 **टैग**
 ```
-Masti Nagar Animation, masti nagar, मस्ती नगर, papa ka jugaad, पापा का जुगाड़, fridge kaise kaam karta hai, fridge se ac, fridge khula rakhne se kya hota hai, ac kaise kaam karta hai, how fridge works in hindi, compressor kaise kaam karta hai, bijli kaise bachaye, ac 24 degree, science in hindi, science facts hindi, hindi cartoon, funny cartoon hindi, 3d animation hindi, hindi comedy
+Masti Nagar Animation, masti nagar, मस्ती नगर, papa ka jugaad, पापा का जुगाड़, fridge kaise kaam karta hai, fridge se ac, fridge khula rakhne se kya hota hai, ac kaise kaam karta hai, how fridge works in hindi, compressor kaise kaam karta hai, science in hindi, science facts hindi, hindi cartoon, funny cartoon hindi, 3d animation hindi, hindi comedy
 ```
 
 ## Facebook
