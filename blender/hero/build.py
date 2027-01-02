@@ -88,7 +88,7 @@ def cloth_mats():
         L.new(sb.outputs[0], ab.inputs[0]); L.new(ab.outputs[0], sp.inputs[0])
         L.new(sp.outputs[0], ad.inputs[0]); L.new(sp.outputs[1], ad.inputs[2]); L.new(ad.outputs[0], mr.inputs[0])
         return mr.outputs[0]
-    base = node(nt, "ShaderNodeMix", data_type="RGBA"); base.inputs[6].default_value = lin(232, 228, 224); base.inputs[7].default_value = lin(160, 172, 206)
+    base = node(nt, "ShaderNodeMix", data_type="RGBA"); base.inputs[6].default_value = lin(222, 219, 222); base.inputs[7].default_value = lin(160, 170, 204)
     two = node(nt, "ShaderNodeMix", data_type="RGBA"); two.inputs[7].default_value = lin(212, 202, 190)
     L.new(dots((0, 0), .17), base.inputs[0]); L.new(base.outputs[2], two.inputs[6]); L.new(dots((.5, .5), .14), two.inputs[0])
     L.new(two.outputs[2], b.inputs["Base Color"])
@@ -98,8 +98,8 @@ def cloth_mats():
     j, nj, bj = mat("Denim"); L = nj.links
     uv2 = node(nj, "ShaderNodeUVMap", uv_map="UVMap")
     vc = node(nj, "ShaderNodeVertexColor", layer_name="Col")
-    nz = node(nj, "ShaderNodeTexNoise", Scale=26., Detail=6.)
-    mx = node(nj, "ShaderNodeMix", data_type="RGBA", blend_type="OVERLAY"); mx.inputs[0].default_value = .55
+    nz = node(nj, "ShaderNodeTexNoise", Scale=5.5, Detail=12., Roughness=.86)
+    mx = node(nj, "ShaderNodeMix", data_type="RGBA", blend_type="OVERLAY"); mx.inputs[0].default_value = 1.
     L.new(uv2.outputs[0], nz.inputs["Vector"]); L.new(vc.outputs[0], mx.inputs[6]); L.new(nz.outputs[0], mx.inputs[7])
     L.new(mx.outputs[2], bj.inputs["Base Color"])
     bj.inputs["Roughness"].default_value = .8; bj.inputs["Sheen Weight"].default_value = .15
@@ -143,21 +143,28 @@ TEETH = simple("Teeth", lin(240, 234, 222), .2, Subsurface_Weight=.2, Subsurface
 MOUTH = simple("MouthInside", lin(92, 28, 28), .4)
 
 # ---------------------------------------------------------------- skin
+def grad(f, p, e=.05):
+    g = np.stack([f((p + np.eye(3)[i] * e).T) - f((p - np.eye(3)[i] * e).T) for i in range(3)], 1)
+    return g / (np.linalg.norm(g, axis=1, keepdims=True) + 1e-9)
+
 def skin_colors(v):
     x, y, z = v.T; ax = np.abs(x); H = S.HZ
-    base = np.array(lin(192, 118, 74)[:3]); c = np.tile(base, (len(v), 1))
+    base = np.array(lin(204, 132, 88)[:3]); c = np.tile(base, (len(v), 1))
     def tint(w, rgb): c[:] = c * (1 - w[:, None]) + np.array(lin(*rgb)[:3]) * w[:, None]
     fr = smoothstep(-3, -6, y)
     tint(.22 * np.exp(-(((ax - 5) / 2.4) ** 2 + ((z - H + 3.4) / 2.0) ** 2)) * fr, (200, 92, 54))
     tint(.24 * np.exp(-((x / 1.9) ** 2 + ((z - H + 3.3) / 1.3) ** 2)) * smoothstep(-8, -9.5, y), (194, 88, 54))
-    tint(.50 * smoothstep(8.2, 9.6, ax) * (z > H - 6) * (z < H + 4), (192, 84, 52))
+    tint(.50 * smoothstep(8.2, 9.6, ax) * (z > H - 6) * (z < H + 4), (206, 104, 70))
     r = np.sqrt(((ax - S.EYE[0]) / 3.0) ** 2 + ((z - S.EYE[2]) / 1.9) ** 2)
     tint(.16 * smoothstep(1.25, .8, r) * fr, (140, 74, 44))
     up = np.exp(-((z - S.MOUTH_Z - .38 + .03 * ax ** 2) / .38) ** 4); lo = np.exp(-((z - S.MOUTH_Z + .55 - .07 * ax ** 2) / .52) ** 4)
-    tint(.75 * np.maximum(up, lo) * smoothstep(3.1, 2.3, ax) * smoothstep(-8.3, -8.9, y), (178, 84, 66))
+    tint(.75 * np.maximum(up, lo) * smoothstep(3.1, 2.3, ax) * smoothstep(-8.3, -8.9, y), (188, 88, 74))
     lid = S.eye_opening(ax, z); tint(.85 * smoothstep(.16, .04, lid) * (z > S.EYE[2] - .1) * (lid > -.2) * (y < -5.5), (44, 22, 14))
     inside = (np.abs(z - .018 * ax ** 2 - S.MOUTH_Z) < .32) * (ax < 3.3) * smoothstep(-8.95, -8.55, y) * (y < -4)
     tint(inside, (70, 20, 20))
+    tint(.8 * np.exp(-((z - .018 * ax ** 2 - S.MOUTH_Z) / .10) ** 2) * (ax < 2.9) * (y < -8), (84, 34, 28))
+    n = grad(S.head, v); oc = 1 - np.clip(S.head((v + n * .8).T) / .8, 0, 1)      # cavities read darker
+    tint(np.clip(oc * 1.1, 0, .75) * (z > H - 14), (128, 58, 34))
     return c
 
 print("head"); head, hv, ht = sculpt("Head", S.head, (-15.8, -12.3, 127.2), (15.8, 13, 174), .125, SKIN)
@@ -166,9 +173,9 @@ a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype(np.float32).ravel()
 
 print("hands")
 for side in (1, -1):
-    o, v, t = sculpt("Hand." + "LR"[side < 0], S.hand, (19.5, -9.5, 62.5), (28, 4.5, 90), .13, SKIN, mirror=side < 0)
-    c = np.tile(np.array(lin(190, 116, 74)[:3]), (len(v), 1))
-    w = smoothstep(75, 68, v[:, 2])[:, None] * .4; c = c * (1 - w) + np.array(lin(196, 100, 66)[:3]) * w
+    o, v, t = sculpt("Hand." + "LR"[side < 0], S.hand, (18, -11, 58.5), (29, 6, 91), .13, SKIN, mirror=side < 0)
+    c = np.tile(np.array(lin(202, 130, 88)[:3]), (len(v), 1))
+    w = smoothstep(75, 68, v[:, 2])[:, None] * .4; c = c * (1 - w) + np.array(lin(208, 116, 80)[:3]) * w
     a = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype(np.float32).ravel())
 
 NAIL = simple("Nail", lin(226, 158, 132), .25, Coat_Weight=.4)
@@ -204,12 +211,12 @@ for side in (1, -1):
     rr = np.where(T < 1.5, rad, 9).ravel(); pp = P.ravel()
     white = np.array(lin(238, 232, 226)[:3]); c = np.tile(white, (len(rr), 1))
     def tint(w, rgb): c[:] = c * (1 - w[:, None]) + np.array(lin(*rgb)[:3]) * w[:, None]
-    IR = 1.24
+    IR = 1.13
     fib = .5 + .5 * np.sin(pp * 37 + 2 * np.sin(pp * 11)) * np.sin(pp * 23 + 1)
     tint(smoothstep(IR + .06, IR - .05, rr), (66, 34, 18))
-    tint(smoothstep(IR, .5, rr) * (.25 + .5 * fib) * smoothstep(.5, .75, rr), (134, 74, 36))
+    tint(smoothstep(IR, .5, rr) * (.25 + .5 * fib + .35 * (np.sin(pp) < -.1) * -np.sin(pp)) * smoothstep(.5, .75, rr), (134, 74, 36))
     tint(.8 * np.exp(-((rr - IR) / .11) ** 2), (22, 12, 9))
-    tint(smoothstep(.66, .58, rr), (4, 3, 3))
+    tint(smoothstep(.60, .52, rr), (4, 3, 3))
     ctr = S.EYE * [side, 1, 1]
     o = add_mesh("Eye." + "LR"[side < 0], v, f, EYEM, colors=c)
     o.location = Vector(ctr * .01)
@@ -218,10 +225,10 @@ for side in (1, -1):
 def teeth(p):
     x, y, z = p; arc = np.sqrt((x / 1.0) ** 2 + ((y + 5.5) / 1.18) ** 2)
     low = S.MOUTH_Z - .50 + .018 * x ** 2
-    d = smax(np.abs(arc - 2.75) - .22, np.maximum(z - low - 1.5, low - z), .12)
+    d = smax(np.abs(arc - 2.95) - .22, np.maximum(z - low - 1.5, low - z), .12)
     gap = np.abs(((x + .0) / .78) % 1 - .5) * .78
     return smax(d + .05 * np.exp(-((.39 - gap) / .05) ** 2), y + 6.1, .05)
-sculpt("Teeth", teeth, (-3.2, -9.4, S.MOUTH_Z - 1), (3.2, -5.6, S.MOUTH_Z + 2), .06, TEETH)
+sculpt("Teeth", teeth, (-3.4, -9.6, S.MOUTH_Z - 1), (3.4, -5.6, S.MOUTH_Z + 2), .06, TEETH)
 v, t = mesh(lambda p: ellipsoid(p, (0, -5.9, S.MOUTH_Z - 2.6), (1.7, 1.7, .5)), (-2, -9, S.MOUTH_Z - 3.3), (2, -4.5, S.MOUTH_Z - 1.9), .08)
 add_mesh("Tongue.Mouth", v, t, simple("TongueMouth", lin(186, 84, 84), .35))
 
@@ -241,12 +248,12 @@ def collar():
         u = iu / (nu - 1) * 2 - 1; au, su = abs(u), np.sign(u)
         th = u * np.radians(152); fr = smoothstep(.45, 1, au); g = smoothstep(.62, 1, au)
         out = np.array([np.sin(th), np.cos(th), 0.])
-        fold = np.array([out[0] * 7.1, 2.1 + out[1] * 7.0 - 2.4 * fr, 147.2 - 6.6 * fr ** 1.35])
-        fall = (out * 2.0 + [0, 0, -4.5]) * (1 - g) + np.array([su * 5.4, -.3, -4.6]) * g
+        fold = np.array([out[0] * 6.75, 2.1 + out[1] * 6.7 - 2.4 * fr, 147.2 - 6.6 * fr ** 1.35])
+        fall = (out * 1.35 + [0, 0, -4.3]) * (1 - g) + np.array([su * 4.3, -.3, -4.7]) * g
         row = []
         for iw in range(nw):
             w = iw / (nw - 1)
-            if w < .38: p = fold + np.array([0, 0, -3.4 * (1 - w / .38)]) - out * .1
+            if w < .38: p = fold + np.array([0, 0, -3.4 * (1 - .75 * g) * (1 - w / .38)]) - out * .1
             elif w < .52:
                 a_ = (w - .38) / .14 * np.pi
                 p = fold + np.array([0, 0, .34 * np.sin(a_)]) + out * (-.1 + .36 * (1 - np.cos(a_)))
@@ -265,11 +272,11 @@ def collar():
         g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9
         v[fallv] += g * np.clip(.42 - d, 0, 4)[:, None] * .8
     gr = v.reshape(nu, nw, 3)
-    for _ in range(16): gr[2:-2] = .5 * gr[2:-2] + .25 * (gr[1:-3] + gr[3:-1])
+    for _ in range(14): gr[1:-1] = .5 * gr[1:-1] + .25 * (gr[:-2] + gr[2:])
     v = gr.reshape(-1, 3)
     uvw = np.stack([np.repeat(np.linspace(0, 44, nu), nw), np.tile(np.linspace(0, 10, nw), nu)], 1) / 1.35
     o = add_mesh("Collar", v, f, SHIRT, uv=uvw[f].reshape(-1, 2))
-    cv = o.data.attributes.new("crease_vert", "FLOAT", "POINT"); val = np.zeros(nu * nw, np.float32); val[[nw - 1, nu * nw - 1]] = .85; cv.data.foreach_set("value", val)
+    cv = o.data.attributes.new("crease_vert", "FLOAT", "POINT"); val = np.zeros(nu * nw, np.float32); val[[nw - 1, nu * nw - 1]] = 1.; cv.data.foreach_set("value", val)
     m = o.modifiers.new("Thick", "SOLIDIFY"); m.thickness = .0032; m.offset = 0
     m = o.modifiers.new("Soft", "SUBSURF"); m.levels = m.render_levels = 2
 collar()
@@ -288,9 +295,9 @@ for p, n in zip(pts, nrm): disc("Button", p + n * .3, n, .68, .3, BUTTON)
 print("jeans")
 o, v, t = sculpt("Jeans", S.jeans, (-20.5, -11, 6), (20.5, 15, 92), .3, DENIM)
 x, y, z = v.T
-c = np.tile(np.array(lin(58, 98, 146)[:3]), (len(v), 1))
+c = np.tile(np.array(lin(50, 88, 126)[:3]), (len(v), 1))
 def jt(w, rgb): c[:] = c * (1 - w[:, None]) + np.array(lin(*rgb)[:3]) * w[:, None]
-jt(.50 * np.exp(-((z - 62) / 20) ** 2) * smoothstep(0, -6, y), (104, 148, 194))
+jt(.50 * np.exp(-((z - 62) / 20) ** 2) * smoothstep(0, -6, y), (84, 128, 168))
 jt(.55 * smoothstep(12, 7, z), (40, 66, 104)); jt(.35 * (np.abs(y - 1.2) < .5) * (np.abs(x) > 10), (36, 60, 98))
 a = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype(np.float32).ravel())
 l = o.data.uv_layers.new(name="UVMap"); l.data.foreach_set("uv", box_uv(v, t, 1.).astype(np.float32).ravel())
@@ -301,19 +308,19 @@ def tube(name, pts, r, material, cyclic=False):
     for q, p in zip(sp.points, pts): q.co = (*(np.asarray(p) * .01), 1)
     o = bpy.data.objects.new(name, cu); col.objects.link(o); cu.materials.append(material); return o
 
-print("shoes")
+print("shoes"); SS = 1.09
 for side in (1, -1):
     off = (12.1, 1.2, 0); tag = "." + "LR"[side < 0]
     def place(f, toe=9):
-        return lambda p: f(rot([p[0] - off[0], p[1] - off[1], p[2]], (0, 0, 0), 2, toe))
-    lo, hi = (3, -20, -.5), (21.5, 16, 14)
+        return lambda p: f(rot([(p[0] - off[0]) / SS, (p[1] - off[1]) / SS, p[2] / SS], (0, 0, 0), 2, toe)) * SS
+    lo, hi = (2, -22, -.5), (22.5, 17, 15)
     for nm, f, m in (("Sole", S.sole, WHITE), ("Heel", S.heel, PINK), ("Upper", S.upper, NAVY), ("Tongue", S.tongue, NAVY)):
         sculpt(nm + tag, place(f), lo, hi, .2, m, mirror=side < 0)
     fu = lambda p: np.minimum(S.upper(p), S.tongue(p))
     def onshoe(q, lift=.1):
         q, n = project(fu, q); q = q + n * lift
         a = np.radians(9); R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-        return (q @ R.T + off) * [side, 1, 1]
+        return (q @ R.T * SS + off) * [side, 1, 1]
     for k in range(5):
         y0 = -8.3 + k * 1.75; z0 = 8.0 + k * 1.0
         s = np.linspace(-1, 1, 11)
@@ -327,19 +334,19 @@ for side in (1, -1):
     tube("PullTab" + tag, onshoe([(0, 11.5, 5), (0, 11.5, 8), (0, 11.3, 10.5), (0, 10.8, 12)], .15), .55, PINK)
 
 # contrast stitching on the denim
-def stitch(pts_, r=.06):
-    q, n = project(S.jeans, pts_); q = q + n * .05
+def stitch(pts_, r=.05):
+    q, n = project(S.jeans, pts_, 25); q = q + n * .01
     for s_ in (1, -1):
         for i in range(0, len(q) - 1, 2): tube("Stitch", q[i:i + 2] * [s_, 1, 1], r, STITCH)
-zz = np.linspace(8.5, 78, 190)
-xx = np.interp(zz, [8, 47, 84], [18.2, 17.2, 16.0]); stitch(np.stack([xx, 0 * zz + .55, zz], 1))
+zz = np.linspace(10, 78, 190)
+xx = np.interp(zz, [8, 47, 84], [17.6, 16.6, 16.0]); stitch(np.stack([xx, 0 * zz + .55, zz], 1))
 e_ = [(3.9, 13, 82), (3.9, 13, 71.3), (8, 13, 69.9), (12.1, 13, 71.3), (12.1, 13, 82)]
 pk = np.concatenate([np.linspace(e_[i], e_[i + 1], 30)[:-1] for i in range(4)]); stitch(pk)
-an = np.linspace(0, 2 * np.pi, 110); stitch(np.stack([11.9 + 6 * np.cos(an), 2.2 + 6.4 * np.sin(an), 0 * an + 8.6], 1))
+an = np.linspace(0, 2 * np.pi, 110); stitch(np.stack([11.9 + 6 * np.cos(an), 2.2 + 6.4 * np.sin(an), 0 * an + 10.4], 1))
 
 # ring on the wearer's right hand
 a = np.linspace(0, 2 * np.pi, 25)[:-1]
-tube("Ring", np.stack([-23.95 + 1.0 * np.cos(a), -2.05 + 1.0 * np.sin(a), np.full(24, 73.0)], 1), .24, STEEL, True)
+tube("Ring", np.stack([-23.95 - .02 + 1.17 * np.cos(a), -2.3 + 1.17 * np.sin(a), np.full(24, 70.8)], 1), .24, STEEL, True)
 
 # ---------------------------------------------------------------- groom
 def strands(name, P, radius, material):
@@ -351,19 +358,13 @@ def strands(name, P, radius, material):
     r.data.foreach_set("value", (np.outer(rng.uniform(.75, 1.2, n), taper) * radius * .01).astype(np.float32).ravel())
     o = bpy.data.objects.new(name, hc); col.objects.link(o); hc.materials.append(material); return o
 
-def grad(f, p, e=.05):
-    g = np.stack([f((p + np.eye(3)[i] * e).T) - f((p - np.eye(3)[i] * e).T) for i in range(3)], 1)
-    return g / (np.linalg.norm(g, axis=1, keepdims=True) + 1e-9)
-
 PART = 5.4                                        # parting, on the wearer's right (-X)
 def hairline(p):
     """>0 inside the scalp hair region."""
     x, y, z = p.T; ax = np.abs(x); H = S.HZ
-    front = H + 8.9 - .050 * ax ** 2 + .12 * np.sin(x * 2.1)
-    lim = np.where(y < -3.4, np.maximum(front, H + 3.2), H + 3.2 - 1.6 * smoothstep(-3.4, -1.2, y))
-    lim = np.where((y > -1.2) & (y < 2.0), H - 2.9, lim)                 # sideburn
-    lim = np.where((y >= 2.0) & (y < 7.0), H + .9, lim)                   # above the ear
-    lim = np.where(y >= 7.0, H - 7.6 + .03 * ax ** 2, lim)                # nape
+    front = H + 8.3 - .050 * ax ** 2 + .12 * np.sin(x * 2.1)
+    side = np.interp(y, [-4.6, -3.0, -1.5, -.4, .2, 1.7, 2.5, 6.8, 8.0], [H + 6.4, H + 4.4, H + 1.9, H - 1.2, H - 3.2, H - 3.2, H + .7, H + .5, H - 7.6])
+    lim = np.where(y < -4.6, np.maximum(front, H + 4), np.where(y > 8, H - 7.6 + .03 * ax ** 2, side)) + .18 * np.sin(y * 5.1 + z * 3)
     return z - lim
 
 def scalp_samples(n):
@@ -373,7 +374,7 @@ def scalp_samples(n):
     return p[ok][:n], g[ok][:n]
 
 def groom_head():
-    n = 9000 if DRAFT else 34000; k = 15
+    n = 9000 if DRAFT else 52000; k = 15
     roots, nr = scalp_samples(n); n = len(roots)
     def grow(r, seed_depth, jitter):
         x, y, z = r.T; H = S.HZ
@@ -381,31 +382,32 @@ def groom_head():
         sx = 2 * smoothstep(-PART - 1.3, -PART + 1.0, x) - 1       # combed away from the parting
         fore = smoothstep(-2.5, -7.5, y) * top                     # quiff
         length = 2.1 + 7.6 * top + 1.6 * fore + 2.0 * smoothstep(2, 8, y) * (1 - top)
-        lift = (.55 + top * (4.0 + 1.5 * fore) * (.35 + .65 * np.abs(sx)) * np.where(sx < 0, .8, 1) + .9 * smoothstep(3, 8, y) * (1 - top)) * seed_depth
         pos = r.copy(); out = [pos.copy()]; st = length / (k - 1)
         for i in range(1, k):
             t = i / (k - 1); g = grad(S.skull, pos)
-            wave = .28 * np.sin(5.2 * t + .55 * y)
-            sweep = np.stack([sx * (.95 - .35 * t), .55 + .35 * t - 2.3 * fore * (1 - t) ** 1.5 + wave * .6, .15 - .7 * t + wave], 1)
+            wave = .16 * np.sin(5.2 * t + .55 * y)
+            sweep = np.stack([sx * (.95 - .35 * t), .55 + .35 * t - 1.5 * fore * (1 - t) ** 2 + 1.1 * (1 - np.abs(sx)) + wave * .6, .15 - .7 * t + wave], 1)
             down = np.stack([0 * x, .75 - .35 * smoothstep(3, 9, y), -.9 + 0 * x], 1)
             w = top[:, None]; dr = sweep * w + down * (1 - w) + jitter
             dr = dr - g * (dr * g).sum(1, keepdims=True); dr /= np.linalg.norm(dr, axis=1, keepdims=True) + 1e-9
             pos = pos + dr * st[:, None]
-            arch = np.sin(np.pi * np.clip(.14 + .71 * t, 0, 1)) ** .85
-            target = lift * arch * smoothstep(0, .28, t) + .05
+            base = pos - grad(S.skull, pos) * S.skull(pos.T)[:, None]
+            thick = np.clip(-S.hair_volume(base.T), .25, 7)
+            arch = smoothstep(0, .34, t) * (1 - .30 * smoothstep(.72, 1, t))
+            target = thick * seed_depth * arch + .05
             d = S.skull(pos.T); pos = pos + grad(S.skull, pos) * (target - d)[:, None]
             out.append(pos.copy())
         return np.stack(out, 1)
     # clumps give the thick combed locks of the design
-    nc = 430; ci = rng.choice(n, nc, replace=False)
-    cj = rng.normal(0, .11, (nc, 3)); cd = rng.uniform(.72, 1.10, nc)
+    nc = 330; ci = rng.choice(n, nc, replace=False)
+    cj = rng.normal(0, .17, (nc, 3)); cd = rng.beta(1.7, 1.1, nc) * .72 + .34
     guides = grow(roots[ci], cd, cj)
     _, own = cKDTree(roots[ci]).query(roots + rng.normal(0, .18, roots.shape))
     P = grow(roots, cd[own] * rng.uniform(.72, 1.04, n), cj[own] + rng.normal(0, .018, (n, 3)))
-    t = np.linspace(0, 1, k)[None, :, None]; w = .80 * smoothstep(.05, .9, t) * rng.uniform(.75, 1, (n, 1, 1))
+    t = np.linspace(0, 1, k)[None, :, None]; w = (.35 + .50 * smoothstep(S.HZ + 4, S.HZ + 7, roots[:, 2]))[:, None, None] * smoothstep(.05, .7, t) * rng.uniform(.75, 1, (n, 1, 1))
     offs = (roots - roots[ci][own])[:, None] * .22
     P = P * (1 - w) + (guides[own] + offs) * w
-    strands("Hair", P, .036 if not DRAFT else .06, HAIR)
+    strands("Hair", P, .030 if not DRAFT else .06, HAIR)
     # dark under-layer so skin never shows through
     v, t_ = mesh(lambda p: S.skull(p) - .16, (-9.6, -10, S.HZ - 9), (9.6, 12, S.HZ + 12), .25)
     keep = (hairline(v) > .55) & (v[:, 2] > S.HZ - 6.2); f = t_[keep[t_].all(1)]
@@ -427,14 +429,14 @@ q = 3 if DRAFT else 1
 soft = lambda d, a, e: smoothstep(a + e, a - e, d)
 def brow(v):
     x, y, z = v.T; ax = np.abs(x); t = np.clip((ax - 1.2) / 6.1, 0, 1)
-    c0 = H + 2.35 + .55 * np.sin(np.pi * .8 * t) - .75 * t ** 6; hw = .70 * (1 - .72 * t ** 3)
+    c0 = H + 2.5 + .5 * np.sin(np.pi * .8 * t) - .75 * t ** 6; hw = .70 * (1 - .72 * t ** 3)
     return soft(np.abs(z - c0) / hw, .78, .38) * smoothstep(1.0, 2.0, ax) * smoothstep(7.5, 6.8, ax) * (y < -2) + 1e-12
 face_hair("Brows", brow, 3400 // q, .8, lambda r: np.stack([sg(r[:, 0]), .2 + 0 * r[:, 0], .75 - .24 * np.abs(r[:, 0])], 1), .021, lay=.25)
 def stache_d(v):
     x, y, z = v.T; ax = np.abs(x)
-    c0 = M + 1.5 - .062 * ax ** 2.05; hw = .52 * (1 - .45 * np.clip(ax / 4.4, 0, 1) ** 2) * (.72 + .28 * smoothstep(0, .9, ax))
-    return soft(np.abs(z - c0) / hw, .80, .42) * smoothstep(4.5, 3.6, ax) * (y < -5)
-face_hair("Moustache", lambda v: stache_d(v) + 1e-12, 3600 // q, .55, lambda r: np.stack([sg(r[:, 0]) * (.35 + .28 * np.abs(r[:, 0])), 0 * r[:, 0], -.9 + 0 * r[:, 0]], 1), .019, lay=.25)
+    c0 = M + 1.42 - .078 * ax ** 2; hw = .47 * (1 - .45 * np.clip(ax / 4.4, 0, 1) ** 2) * (.9 + .1 * smoothstep(0, .9, ax))
+    return soft(np.abs(z - c0) / hw, .80, .42) * smoothstep(3.9, 3.0, ax) * (y < -5)
+face_hair("Moustache", lambda v: stache_d(v) + 1e-12, 4200 // q, .42, lambda r: np.stack([sg(r[:, 0]) * (.25 + .12 * np.abs(r[:, 0])), 0 * r[:, 0], -.9 + 0 * r[:, 0]], 1), .019, lay=.25)
 def beard_d(v):
     """Short boxed beard: full on the chin, thinning into a strap up the jaw, plus soul patch."""
     x, y, z = v.T; ax = np.abs(x); h = z - H
@@ -443,9 +445,9 @@ def beard_d(v):
     chin = soft(h - jaw - up, 0, .55) * soft(-(h - jaw), 1.3, .5) * (y < -2.6)
     strap = soft(np.abs(h + 11.6 - .62 * (y + 2.6)) , .95, .75) * (y >= -3.4) * (y < 1.6) * .55 * (ax > 3)
     soul = soft(ax - .35 * np.clip(M - 1.5 - z, 0, 9), .55, .35) * smoothstep(M - 1.3, M - 1.7, z) * (z > M - 5) * (y < -5)
-    burn = soft(np.abs(y - .6), 1.0, .6) * (h > -10.5) * (h < -2) * .7 * (ax > 5)
+    burn = soft(np.abs(y - .6), 1.0, .6) * (h > -10.5) * (h < -2) * .45 * (ax > 5)
     return np.maximum.reduce([chin, strap, soul, burn]) * (h > -14.3) * (ax < 7.6) * ((y < -4.8) | (h > -12.4))
-face_hair("Goatee", lambda v: beard_d(v) ** 1.3 + 1e-12, 12500 // q, lambda r: .30 + .30 * smoothstep(4, 1, np.abs(r[:, 0])) * (r[:, 2] < M - 2), lambda r: np.stack([-.10 * r[:, 0] * (r[:, 1] < -4), .15 * (r[:, 1] > -4) - .1, -1 + 0 * r[:, 0]], 1), .018, lay=.4, k=5)
+face_hair("Goatee", lambda v: beard_d(v) ** 1.3 + 1e-12, 15000 // q, lambda r: .30 + .16 * smoothstep(4, 1, np.abs(r[:, 0])) * (r[:, 2] < M - 2), lambda r: np.stack([0 * r[:, 0], .15 * (r[:, 1] > -4) - .1, -1 + 0 * r[:, 0]], 1), .018, lay=.4, k=5)
 
 def lashes():
     out = []

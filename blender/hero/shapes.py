@@ -3,8 +3,8 @@ import numpy as np
 from sdf import *
 
 HZ = 160.0                       # head origin height (eye line)
-EYE = np.array([4.4, -5.6, HZ + 0.1])
-EYE_W = 1.98
+EYE = np.array([4.15, -5.6, HZ + 0.1])
+EYE_W = 1.88
 EYE_R = 2.45
 MOUTH_Z = HZ - 7.65
 
@@ -22,29 +22,35 @@ def skull(p):
     d = ellipsoid(q, (0, 1.2, HZ + 2.5), (8.6, 9.6, 8.7))
     return smin(d, ellipsoid(q, (0, -2.0, HZ - 3.9), (7.75, 6.9, 8.6)), 2.5)
 
+def hair_volume(p):
+    """Outer silhouette of the haircut, measured from the character sheet."""
+    d = ellipsoid(p, (0.2, 1.5, HZ + 4.3), (10.6, 11.5, 11.9))
+    d = smin(d, ellipsoid(p, (1.6, -6.4, HZ + 11.4), (8.0, 6.0, 5.0)), 2.5)
+    return smin(d, ellipsoid(p, (0, 3.4, HZ - 1.5), (9.4, 8.5, 7.6)), 2.0)
+
 def head(p):
     x, y, z = p; ax = np.abs(x); q = [ax, y, z]; Z = HZ; M = MOUTH_Z
     d = skull(p)
     d = smin(d, capsule(q, (4.9, 1.2, Z - 7.0), (1.9, -6.5, Z - 11.9), 1.6, 1.8), 2.6)
     d = smin(d, ellipsoid(q, (0, -7.0, Z - 11.9), (2.4, 2.0, 1.8)), 2.0)
-    d = smin(d, ellipsoid(q, (4.9, -4.9, Z - 3.6), (2.6, 2.1, 2.6)), 2.4)
+    d = smin(d, ellipsoid(q, (4.7, -4.8, Z - 3.8), (2.4, 2.0, 2.8)), 2.4)
     d = smin(d, capsule(q, (2.0, -7.3, Z + 2.7), (5.8, -5.7, Z + 2.9), 0.75, 0.6), 2.2)
     # eye sockets, then lids wrapped over the eyeballs
     d = smax(d, -ellipsoid(q, (3.9, -9.3, Z + 0.2), (2.6, 1.7, 1.7)), 1.8)
     d = smin(d, sphere(q, EYE, EYE_R + 0.34), 0.7)
     lid = eye_opening(ax, z)
-    d = d + 0.13 * bump(lid, 0.50, 0.15) * smoothstep(EYE[2] + .2, EYE[2] + .7, z) * smoothstep(EYE[2] + 2.6, EYE[2] + 2.0, z) * smoothstep(1.02, .8, np.abs(ax - EYE[0]) / EYE_W) * (y < -5)
+    d = d + 0.07 * bump(lid, 0.52, 0.2) * smoothstep(EYE[2] + .2, EYE[2] + .7, z) * smoothstep(EYE[2] + 2.6, EYE[2] + 2.0, z) * smoothstep(1.02, .8, np.abs(ax - EYE[0]) / EYE_W) * (y < -5)
     # nose
-    d = smin(d, capsule(q, (0, -7.9, Z + 1.6), (0, -9.9, Z - 3.0), 0.78, 1.0), 1.4)
+    d = smin(d, capsule(q, (0, -7.9, Z + 1.6), (0, -9.9, Z - 3.0), 0.60, 0.9), 1.1)
     d = smin(d, ellipsoid(q, (0, -10.3, Z - 3.35), (1.3, 1.3, 1.1)), 0.7)
-    d = smin(d, ellipsoid(q, (1.45, -9.25, Z - 3.95), (0.76, 1.1, 0.8)), 0.4)
+    d = smin(d, ellipsoid(q, (1.42, -9.2, Z - 3.85), (0.68, 1.0, 0.74)), 0.3)
     d = smax(d, -ellipsoid(q, (0.82, -10.0, Z - 4.75), (0.46, 0.7, 0.5)), 0.25)
     # mouth mound, lips, philtrum
     d = smin(d, ellipsoid(q, (0, -6.9, M + .2), (3.9, 2.7, 2.7)), 1.6)
     curve = 0.055 * ax ** 2; zs = z - 0.018 * ax ** 2
     bow = 0.10 * bump(ax, 0, .45)
-    d = smin(d, capsule([ax, y - curve, zs + bow], (0, -9.45, M + 0.5), (2.9, -8.95, M + 0.14), 0.66, 0.22), 0.28)
-    d = smin(d, capsule([ax, y - curve, zs], (0, -9.35, M - 0.66), (2.5, -8.95, M - 0.22), 0.80, 0.25), 0.28)
+    d = smin(d, capsule([ax, y - curve, zs + bow], (0, -9.45, M + 0.5), (2.6, -8.95, M + 0.12), 0.68, 0.2), 0.28)
+    d = smin(d, capsule([ax, y - curve, zs], (0, -9.35, M - 0.66), (2.2, -8.95, M - 0.24), 0.86, 0.24), 0.28)
     d = d + 0.14 * bump(ax, 0, 0.38) * bump(z, M + 1.9, 0.7) * (y < -6)
     d = d + 0.34 * bump(z, M - 2.0, 0.6) * bump(ax, 0, 1.9) * (y < -5)
     # ears
@@ -52,8 +58,8 @@ def head(p):
     c = (8.0, 4.6, Z - 3.3)
     ear = ellipsoid(e, c, (0.85, 2.6, 3.5))
     ear = smin(ear, ellipsoid(e, (c[0] - .2, c[1] - 1.3, c[2] - 3.0), (0.65, 1.25, 1.3)), 0.8)
-    ear = smax(ear, -ellipsoid(e, (c[0] + .85, c[1] - .2, c[2] + .2), (0.95, 1.9, 2.7)), 0.3)
-    ear = smin(ear, capsule(e, (c[0] + .05, c[1] + .7, c[2] - 1.9), (c[0] + .05, c[1] + .9, c[2] + 1.5), .38, .30), 0.5)
+    ear = smax(ear, -ellipsoid(e, (c[0] + .85, c[1] - .2, c[2] + .2), (1.05, 1.95, 2.75)), 0.25)
+    ear = smin(ear, capsule(e, (c[0] + .05, c[1] + .7, c[2] - 1.9), (c[0] + .05, c[1] + .9, c[2] + 1.5), .26, .22), 0.4)
     ear = smax(ear, -ellipsoid(e, (c[0] + .5, c[1] - 1.0, c[2] - .5), (0.9, .85, 1.1)), 0.3)
     ear = smin(ear, ellipsoid(e, (c[0] + .1, c[1] - 2.1, c[2] - .8), (0.5, 0.5, 0.85)), 0.3)
     d = smin(d, ear, 1.0)
@@ -65,14 +71,18 @@ def head(p):
     # open the lids and the mouth
     d = smax(d, -np.maximum(eye_opening(ax, z), y + 5.2), 0.10)
     d = smax(d, -sphere(q, EYE, EYE_R + 0.03), 0.05)
-    slit = ellipsoid([ax, y, zs], (0, -7.7, M), (3.1, 2.7, 0.15))
+    slit = ellipsoid([ax, y, zs], (0, -7.7, M), (2.8, 2.7, 0.13))
     d = smax(d, -slit, 0.1)
     return d
 
 FINGERS = ((-4.0, 1.0, .75), (-2.05, 1.08, .95), (-0.1, 1.0, 1.15), (1.7, 0.82, 1.35))
 THUMB = [(23.0, -4.0, 80.3), (22.1, -6.0, 77.3), (21.7, -6.7, 74.6), (21.5, -6.7, 72.6)]
 
+HS, HP = 1.17, np.array([23.9, -.6, 86.])        # hand scale about the wrist
 def hand(p):
+    return smax(hand0([(p[i] - HP[i]) / HS + HP[i] for i in range(3)]) * HS, p[2] - 87.5, .2)
+
+def hand0(p):
     """Left hand hanging relaxed; palm faces the thigh (-X), thumb forward (-Y)."""
     d = box(p, (23.9, -1.2, 78.6), (1.45, 3.9, 4.3), 1.35)
     d = smin(d, capsule(p, (23.9, -0.4, 90), (23.9, -0.8, 82), 2.5, 2.6, (0.95, 1.12, 1)), 1.6)
@@ -94,7 +104,7 @@ def crease(s):
     return 2.1 * (0.5 + 0.5 * np.sin(s)) ** 2.4 - 0.75
 
 NZ = np.array([76, 84, 95, 108, 122, 131, 137, 141, 144.5, 149.])
-NW = np.array([17.0, 16.6, 15.3, 15.2, 16.6, 16.6, 14.2, 11.0, 8.2, 7.2])
+NW = np.array([17.0, 16.6, 14.9, 14.7, 16.0, 16.2, 14.2, 11.0, 8.2, 7.2])
 ND = np.array([11.6, 11.4, 10.8, 10.9, 11.7, 11.4, 10.2, 8.8, 7.6, 7.2])
 
 def smooth_profile(z, vals):
@@ -118,14 +128,14 @@ def shirt_solid(p):
     f += 0.18 * crease(0.75 * x + 0.6 * warp) * bump(z, 80, 7)
     d = d + f
     # sleeves with gathered folds at the elbow and above the cuff
-    a = smin(capsule(q, SH, EL, 5.9, 4.9), capsule(q, EL, WR, 4.8, 3.9), 1.5)
+    a = smin(capsule(q, SH, EL, 5.5, 4.45), capsule(q, EL, WR, 4.4, 3.5), 1.5)
     sw = 1.3 * np.sin(0.45 * y + 0.2 * z * s) + 0.8 * np.sin(0.5 * ax + 2)
-    g = 0.42 * crease(0.85 * z + 0.45 * y + sw) * bump(z, 109, 8.5)
-    g += 0.34 * crease(1.25 * z - 0.35 * y + sw) * bump(z, 92.5, 4.5)
-    g += 0.2 * crease(0.55 * z + 0.7 * y + sw) * bump(z, 124, 8)
+    g = 0.24 * crease(1.05 * z + 0.45 * y + sw) * bump(z, 109, 8.5)
+    g += 0.20 * crease(1.5 * z - 0.35 * y + sw) * bump(z, 92.5, 4.5)
+    g += 0.16 * crease(0.55 * z + 0.7 * y + sw) * bump(z, 124, 8)
     a = a + g
     d = smin(d, capsule(q, (5.5, 1.6, 139.5), (14.5, 1.3, 133.6), 4.6, 5.0), 2.5)
-    d = smin(d, a, 2.0)
+    d = smin(d, a, 1.1)
     return d
 
 def hem(ax, y):
@@ -141,25 +151,25 @@ def shirt(p):
     d = smax(d, -(d + 1.0), 0.08)                                        # hollow
     low = np.where(sleeve, 88.2, hem(ax, y))
     d = smax(d, low - z, 0.15)
-    vneck = ax - 0.60 * (z - 134.0)
-    d = smax(d, -np.maximum(np.maximum(vneck, y + 1.0), 134.0 - z), 0.25)
-    d = smax(d, z - (145.5 - 0.0 * y), 0.2)
+    vneck = ax - 0.43 * (z - 133.4)
+    d = smax(d, -np.maximum(np.maximum(vneck, y + 1.0), 133.4 - z), 0.25)
+    d = smax(d, z - (141.8 + 2.9 * smoothstep(-5, -1, y)), 0.2)
     return d
 
 def cuff(p):
     x, y, z = p
     c = np.asarray([23.85, -0.35])
     r = np.sqrt((x - c[0]) ** 2 + ((y - c[1]) / 1.06) ** 2)
-    d = np.maximum(np.abs(r - 4.05 - 0.03 * (z - 85)) - 0.24, np.abs(z - 86.6) - 2.9)
+    d = np.maximum(np.abs(r - 3.62 - 0.03 * (z - 85)) - 0.24, np.abs(z - 86.6) - 2.9)
     return d - 0.08
 
 def jeans(p):
     x, y, z = p; ax = np.abs(x); q = [ax, y, z]
-    leg = smin(capsule(q, (7.4, 1.6, 84), (10.2, 0.9, 47), 8.5, 6.7, (1, 1.08, 1)),
-               capsule(q, (10.4, 0.9, 47), (11.9, 2.2, 8.0), 6.8, 5.9, (1, 1.08, 1)), 2)
+    leg = smin(capsule(q, (7.4, 1.6, 84), (10.2, 0.9, 47), 8.4, 6.2, (1, 1.08, 1)),
+               capsule(q, (10.4, 0.9, 47), (11.9, 2.0, 9.0), 6.2, 5.3, (1, 1.08, 1)), 2)
     w = 1.4 * np.sin(0.5 * y + 0.3 * ax) + 0.9 * np.sin(0.21 * z + ax * 0.4 + np.sign(x))
-    leg = leg + 0.42 * crease(0.62 * z + 0.35 * y + w) * bump(z, 47, 9)
-    leg = leg + 0.55 * crease(0.95 * z - 0.30 * y + w) * bump(z, 15.5, 7)
+    leg = leg + 0.22 * crease(0.8 * z + 0.35 * y + w) * bump(z, 47, 9)
+    leg = leg + 0.34 * crease(1.2 * z - 0.30 * y + w) * bump(z, 15.5, 7)
     leg = leg + 0.40 * crease(0.45 * z - 0.75 * ax + 0.5 * w) * bump(z, 73, 8)
     pel = ellipsoid(q, (0, 1.4, 86), (14.2, 10.2, 13))
     d = smin(leg, pel, 1.8)
@@ -168,7 +178,7 @@ def jeans(p):
     # back pockets: a raised patch with a stitched edge
     pk = np.maximum(np.abs(ax - 8.0) - 4.6, np.maximum(z - 82.5, 69.5 + 0.35 * np.abs(ax - 8.0) - z))
     d = d - 0.20 * smoothstep(0.1, -0.1, pk) * (y > 4)
-    d = smax(d, 7.0 - z, 0.15)
+    d = smax(d, 8.6 - z, 0.15)
     return d
 
 # ---- shoe, built for the left foot around (0,0,0) = ankle footprint centre ----
@@ -218,5 +228,5 @@ def finger_tips():
             t = np.radians(ang); b = a + L * np.array([-np.sin(t), (y0 + 1) * 0.03, -np.cos(t)]); p0 = a; a = b; r *= .93
         out.append((p0, b, r, np.array([1., 0, 0])))
     out.append((np.array(THUMB[2]), np.array(THUMB[3]), .8, np.array([.75, -.66, 0])))
-    return out
+    return [((a - HP) * HS + HP, (b - HP) * HS + HP, r * HS, n) for a, b, r, n in out]
 TIPS = finger_tips()

@@ -16,7 +16,7 @@ if face.EXPR[expr]:
     yaw, pitch = face.EXPR[expr].get("look", (0, 0))
     for n in ("Eye.L", "Eye.R"): bpy.data.objects[n].rotation_euler = (math.radians(pitch), 0, math.radians(yaw))
 VIEWS = {"front": (0, .90, 2.02, 85), "side": (-90, .90, 2.02, 85), "back": (180, .90, 2.02, 85), "q": (-32, .90, 2.02, 85),
-         "face": (0, 1.585, .50, 90), "faceq": (-35, 1.585, .50, 90), "faces": (-90, 1.585, .50, 90), "busts": (-12, 1.53, .66, 85), "expr": (-8, 1.545, .62, 85), "bust": (-18, 1.45, .95, 85),
+         "face": (0, 1.585, .50, 90), "faceq": (-35, 1.585, .50, 90), "faces": (-90, 1.585, .50, 90), "busts": (-12, 1.53, .66, 85), "neck": (-12, 1.43, .26, 85), "expr": (-8, 1.545, .62, 85), "bust": (-18, 1.45, .95, 85),
          "hand": (-50, .78, .36, 85), "eye": (-35, 1.60, .16, 90), "shoe": (-50, .09, .5, 85), "shirt": (0, 1.1, .95, 85)}
 az, z, size, lens = VIEWS[view]
 def obj(name, data, loc, aim):
@@ -29,7 +29,7 @@ def light(n, az_, h, dist_, size_, e, c):
     l = bpy.data.lights.new(n, "AREA"); l.size = size_; l.energy = e; l.color = c; t = a + math.radians(az_)
     obj(n, l, (math.sin(t) * dist_, -math.cos(t) * dist_, h), (0, 0, 1.2))
 light("Key", 42, 2.7, 2.8, 1.1, 78, (1, .95, .90)); light("Fill", -50, 1.7, 3.2, 2.4, 15, (.86, .91, 1))
-light("Rim", 150, 2.6, 2.6, .9, 48, (1, .95, .9)); light("Rim2", -145, 2.3, 2.6, .8, 30, (.85, .92, 1))
+light("Rim", 150, 2.6, 2.6, .9, 48, (1, .95, .9)); light("Rim2", -145, 2.3, 2.6, .8, 46, (.62, .76, 1))
 w = bpy.data.worlds.new("W"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.86, .86, .90, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .34
 import numpy as np
 n = 24; pr = [(-3.2, 0)] + [(1.6 + 1.6 * math.sin(t), 1.6 - 1.6 * math.cos(t)) for t in np.linspace(0, math.pi / 2, n)] + [(3.2, 5)]

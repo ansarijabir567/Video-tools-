@@ -13,8 +13,8 @@ def unscale_head(p):
 
 NEUTRAL = dict(smile=0, jaw=0, brow_l=0, brow_r=0, frown=0, wide=0, squint=0, pout=0, look=(0, 0))
 EXPR = {
-    "neutral": {},
-    "smile": dict(smile=1.3, jaw=.75, brow_l=.25, brow_r=.25, squint=.45),
+    "neutral": dict(smile=.22),
+    "smile": dict(smile=1.08, jaw=.55, brow_l=.25, brow_r=.25, squint=.45),
     "shock": dict(smile=-.25, jaw=2.6, brow_l=1.0, brow_r=1.0, wide=.42),
     "think": dict(smile=-.55, brow_l=.75, brow_r=-.25, frown=.8, squint=.5, pout=.5, look=(16, 9)),
 }
@@ -35,17 +35,17 @@ def warp(p, **kw):
         fr = e["frown"] * np.exp(-((ax - 1.8) / 1.9) ** 2) * g
         q[:, 2] -= .55 * fr; q[:, 0] -= s * .40 * fr
     # mouth corners and cheeks
-    g = np.exp(-(((ax - 3.2) / 1.8) ** 2 + ((z - M - .2) / 1.7) ** 2)) * front
+    g = np.exp(-(((ax - 2.95) / 1.8) ** 2 + ((z - M - .2) / 1.7) ** 2)) * front
     q[:, 0] += sg * .62 * e["smile"] * g; q[:, 2] += .72 * e["smile"] * g; q[:, 1] += .30 * max(e["smile"], 0) * g
     ck = np.exp(-(((ax - 4.9) / 1.9) ** 2 + ((z - HZ + 3.6) / 1.6) ** 2)) * front * max(e["smile"], 0)
     q[:, 2] += .35 * ck; q[:, 1] -= .35 * ck
     # jaw: everything under the lip line drops; the slit splits the lips apart
     below = zs < M
-    wid = 3.25 + 1.15 * np.clip(M - zs, 0, 5)
+    wid = 2.95 + 1.15 * np.clip(M - zs, 0, 5)
     w = np.clip(1 - (ax / wid) ** 2, 0, 1) ** .75 * front * smoothstep(M - 14, M - 7.5, z)
     q[:, 2] -= e["jaw"] * w * below
     q[:, 1] += .22 * e["jaw"] * w * below
-    lift = np.clip(1 - (ax / 3.25) ** 2, 0, 1) * np.exp(-((zs - M) / 1.5) ** 2) * front * (~below)
+    lift = np.clip(1 - (ax / 2.95) ** 2, 0, 1) * np.exp(-((zs - M) / 1.5) ** 2) * front * (~below)
     q[:, 2] += .16 * e["jaw"] * lift
     pt = np.exp(-((ax / 2.4) ** 2 + ((z - M) / 1.3) ** 2)) * front * e["pout"]
     q[:, 1] -= .35 * pt; q[:, 0] -= .18 * x * pt; q[:, 2] += .35 * pt * below
