@@ -32,3 +32,8 @@ Papa follows Mummy through the fridge to the office below; she flies him home on
 ## Episode 3
 Two Papas, three questions, and a chase over the roofs on a flying rolling pin. `src/ep03.js`: `SHOTS` are the kitchen shots in story time, each with its own angle (`cam`, or `orbit` to turn round a point); `dive`, `dropShot` and `skyScene` are scenes inserted between them. `ep03/plan.json` `edit` says what plays when; `ep03/edit.py` turns story time ("sky+1.5" = 1.5 s into that scene) into film time.
 Run from `film3d/`: `ep03/data.py WORK_DIR`, `ep03/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep03.js`. `--t=-1` draws the cover. Render four parts at once and join them.
+
+## Papa's hacks 1: fridge as an AC
+One unbroken camera move through a house cut in half; the heat itself explains the machine. `src/jugaad01.js` (set, pipe loop, camera keys in `scene`), `src/heat.js` (the heat characters), `src/banner.js` (channel banner: `--t=0 --w=2560 --h=1440`).
+Times follow the voices: `jugaad01/plan.json` gives each line its gap after the one before, and every cue in the code is tied to a line's start or end.
+Run from `film3d/`: `jugaad01/data.py WORK_DIR`, `jugaad01/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/jugaad01.js`. `--t=-1` draws the cover. The 32 to 34 degree readings are illustrative.

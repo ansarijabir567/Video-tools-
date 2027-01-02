@@ -1,0 +1,18 @@
+// The heat: a small glowing ball with a face. Used for the talking one, its friends, and the crowd in the room.
+import { THREE, V, toon, ball, group, spike, mesh, mix } from './kit.js'; import { glowSprite } from './sets.js';
+const eye = () => new THREE.MeshBasicMaterial({ color: '#ffffff' }), dark = () => new THREE.MeshBasicMaterial({ color: '#1a0508' });
+export class Heat {
+  constructor(col = '#ff4a1e', tip = '#ffb52e') {
+    const g = this.g = group(), m = toon(col, { rim: 1, emissive: col, emissiveIntensity: .45 }), f = toon(tip, { rim: 1, emissive: tip, emissiveIntensity: .6 }), b = this.b = group(ball(.5, m, { px: 5 })); g.add(b);
+    this.fl = [[-.28, .36, -.5, .85, .15], [0, .44, .06, 1.15, .2], [.27, .36, .55, .82, .15]].map(([x, y, X, Y, r]) => { const q = spike(V(x, y - .1, 0), V(x * 1.3, (y + Y) / 2, 0), V(X, Y, 0), r, f, { px: 4 }); b.add(q); return q; });
+    this.eyes = [-1, 1].map(s => { const e = group(ball(.15, eye(), { px: 3.5, s: [1, 1.2, .5], cast: false }), ball(.07, dark(), { p: [0, 0, .06], s: [1, 1.15, .5], px: 0, cast: false }), ball(.022, eye(), { p: [.03, .04, .1], px: 0, cast: false })); e.position.set(s * .18, .1, .44); b.add(e); return e; });
+    this.brow = [-1, 1].map(s => { const q = mesh(new THREE.CapsuleGeometry(.028, .15, 4, 8), dark(), { p: [s * .19, .33, .43], r: [0, 0, Math.PI / 2], cast: false }); b.add(q); return q; });
+    this.mo = ball(.14, dark(), { p: [0, -.19, .43], px: 0, cast: false }); this.to = ball(.08, new THREE.MeshBasicMaterial({ color: '#ff5a7a' }), { p: [0, -.25, .475], s: [1, .6, .5], px: 0, cast: false }); b.add(this.mo, this.to);
+    this.smile = mesh(new THREE.TorusGeometry(.15, .028, 7, 18, Math.PI), dark(), { p: [0, -.12, .47], r: [-.25, 0, Math.PI], cast: false }); b.add(this.smile); this.hand = [-1, 1].map(s => { const q = ball(.12, m, { px: 4 }); g.add(q); return q; }); this.glow = glowSprite(col, 2.4, .5); this.glow.position.z = -.7; g.add(this.glow);
+  }
+  /** pos, s, ry, sq (squash sideways), mouth 0..1, happy -1..1, look x, hands up 0..1 */
+  set(t, { pos, s = .3, ry = 0, rz = 0, sq = 1, mouth = 0, happy = 1, lx = 0, up = .4, blink = 0, seed = 0, glow = .5 }) {
+    const { g, b } = this, y = 1 + .05 * Math.sin(t * 7 + seed); g.position.set(...pos); g.scale.setScalar(s); g.rotation.set(0, ry, rz); b.scale.set(sq * (2 - y), y * (sq < 1 ? 1 + (1 - sq) * .5 : 1 / sq), 1); this.fl.forEach((q, i) => { q.rotation.z = Math.sin(t * 9 + i * 2 + seed) * .13; q.scale.y = 1 + .12 * Math.sin(t * 13 + i * 1.7 + seed); });
+    this.eyes.forEach(e => { e.scale.y = blink ? .1 : 1; e.children[1].position.x = lx * .05; }); this.brow.forEach((q, i) => { q.rotation.z = Math.PI / 2 + (i ? -1 : 1) * happy * .3; q.position.y = .33 + .05 * mouth; }); this.mo.scale.set(1 + .25 * Math.max(0, happy), .18 + mouth * .95, .5); this.to.visible = mouth > .3; this.mo.visible = mouth > .14; this.smile.visible = mouth <= .14; this.smile.rotation.z = happy > 0 ? Math.PI : 0; this.smile.position.y = happy > 0 ? -.12 : -.26; this.hand.forEach((q, i) => q.position.set((i ? 1 : -1) * (.6 * sq + .05), mix(-.2, .35, up) + Math.sin(t * 11 + i * 3 + seed) * .12 * up, .12)); this.glow.material.opacity = glow; }
+}
+export function crowd(n) { const col = ['#ff5a28', '#ff7a1e', '#ff3a2e']; return [...Array(n)].map((_, i) => { const g = group(ball(.5, toon(col[i % 3], { emissive: col[i % 3], emissiveIntensity: .5 }), { px: 3.5, cast: false }), ...[-1, 1].map(s => ball(.1, dark(), { p: [s * .18, .08, .45], s: [1, 1.3, .5], px: 0, cast: false })), mesh(new THREE.TorusGeometry(.13, .03, 6, 12, Math.PI), dark(), { p: [0, -.1, .46], r: [0, 0, Math.PI], cast: false }), mesh(new THREE.ConeGeometry(.2, .45, 8), '#ffb52e', { p: [0, .6, 0], px: 3, cast: false })); return g; }); }
