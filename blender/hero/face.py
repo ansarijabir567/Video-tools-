@@ -13,7 +13,7 @@ def unscale_head(p):
 
 NEUTRAL = dict(smile=0, jaw=0, brow_l=0, brow_r=0, frown=0, wide=0, squint=0, pout=0, look=(0, 0))
 EXPR = {
-    "neutral": dict(smile=.22),
+    "neutral": dict(smile=.26, squint=.08),
     "smile": dict(smile=1.08, jaw=.55, brow_l=.25, brow_r=.25, squint=.45),
     "shock": dict(smile=-.25, jaw=2.6, brow_l=1.0, brow_r=1.0, wide=.42),
     "think": dict(smile=-.55, brow_l=.75, brow_r=-.25, frown=.8, squint=.5, pout=.5, look=(16, 9)),

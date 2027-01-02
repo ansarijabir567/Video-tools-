@@ -149,11 +149,11 @@ def grad(f, p, e=.05):
 
 def skin_colors(v):
     x, y, z = v.T; ax = np.abs(x); H = S.HZ
-    base = np.array(lin(204, 132, 88)[:3]); c = np.tile(base, (len(v), 1))
+    base = np.array(lin(212, 142, 98)[:3]); c = np.tile(base, (len(v), 1))
     def tint(w, rgb): c[:] = c * (1 - w[:, None]) + np.array(lin(*rgb)[:3]) * w[:, None]
     fr = smoothstep(-3, -6, y)
     tint(.22 * np.exp(-(((ax - 5) / 2.4) ** 2 + ((z - H + 3.4) / 2.0) ** 2)) * fr, (200, 92, 54))
-    tint(.24 * np.exp(-((x / 1.9) ** 2 + ((z - H + 3.3) / 1.3) ** 2)) * smoothstep(-8, -9.5, y), (194, 88, 54))
+    tint(.24 * np.exp(-((x / 1.9) ** 2 + ((z - H + 3.0) / 1.3) ** 2)) * smoothstep(-8, -9.5, y), (194, 88, 54))
     tint(.50 * smoothstep(8.2, 9.6, ax) * (z > H - 6) * (z < H + 4), (206, 104, 70))
     r = np.sqrt(((ax - S.EYE[0]) / 3.0) ** 2 + ((z - S.EYE[2]) / 1.9) ** 2)
     tint(.16 * smoothstep(1.25, .8, r) * fr, (140, 74, 44))
@@ -174,7 +174,7 @@ a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype(np.float32).ravel()
 print("hands")
 for side in (1, -1):
     o, v, t = sculpt("Hand." + "LR"[side < 0], S.hand, (18, -11, 58.5), (29, 6, 91), .13, SKIN, mirror=side < 0)
-    c = np.tile(np.array(lin(202, 130, 88)[:3]), (len(v), 1))
+    c = np.tile(np.array(lin(210, 140, 98)[:3]), (len(v), 1))
     w = smoothstep(75, 68, v[:, 2])[:, None] * .4; c = c * (1 - w) + np.array(lin(208, 116, 80)[:3]) * w
     a = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype(np.float32).ravel())
 
@@ -211,12 +211,12 @@ for side in (1, -1):
     rr = np.where(T < 1.5, rad, 9).ravel(); pp = P.ravel()
     white = np.array(lin(238, 232, 226)[:3]); c = np.tile(white, (len(rr), 1))
     def tint(w, rgb): c[:] = c * (1 - w[:, None]) + np.array(lin(*rgb)[:3]) * w[:, None]
-    IR = 1.13
+    IR = 1.27
     fib = .5 + .5 * np.sin(pp * 37 + 2 * np.sin(pp * 11)) * np.sin(pp * 23 + 1)
     tint(smoothstep(IR + .06, IR - .05, rr), (66, 34, 18))
-    tint(smoothstep(IR, .5, rr) * (.25 + .5 * fib + .35 * (np.sin(pp) < -.1) * -np.sin(pp)) * smoothstep(.5, .75, rr), (134, 74, 36))
+    tint(smoothstep(IR, .5, rr) * (.25 + .5 * fib + .35 * (np.sin(pp) < -.1) * -np.sin(pp)) * smoothstep(.5, .75, rr), (158, 88, 42))
     tint(.8 * np.exp(-((rr - IR) / .11) ** 2), (22, 12, 9))
-    tint(smoothstep(.60, .52, rr), (4, 3, 3))
+    tint(smoothstep(.66, .58, rr), (4, 3, 3))
     ctr = S.EYE * [side, 1, 1]
     o = add_mesh("Eye." + "LR"[side < 0], v, f, EYEM, colors=c)
     o.location = Vector(ctr * .01)
@@ -386,7 +386,7 @@ def groom_head():
         for i in range(1, k):
             t = i / (k - 1); g = grad(S.skull, pos)
             wave = .16 * np.sin(5.2 * t + .55 * y)
-            sweep = np.stack([sx * (.95 - .35 * t), .55 + .35 * t - 1.5 * fore * (1 - t) ** 2 + 1.1 * (1 - np.abs(sx)) + wave * .6, .15 - .7 * t + wave], 1)
+            sweep = np.stack([sx * (.95 - .35 * t), .55 + .35 * t - 2.1 * fore * (1 - t) ** 1.6 + 1.1 * (1 - np.abs(sx)) + wave * .6, .15 - .7 * t + wave], 1)
             down = np.stack([0 * x, .75 - .35 * smoothstep(3, 9, y), -.9 + 0 * x], 1)
             w = top[:, None]; dr = sweep * w + down * (1 - w) + jitter
             dr = dr - g * (dr * g).sum(1, keepdims=True); dr /= np.linalg.norm(dr, axis=1, keepdims=True) + 1e-9
@@ -429,32 +429,32 @@ q = 3 if DRAFT else 1
 soft = lambda d, a, e: smoothstep(a + e, a - e, d)
 def brow(v):
     x, y, z = v.T; ax = np.abs(x); t = np.clip((ax - 1.2) / 6.1, 0, 1)
-    c0 = H + 2.5 + .5 * np.sin(np.pi * .8 * t) - .75 * t ** 6; hw = .70 * (1 - .72 * t ** 3)
-    return soft(np.abs(z - c0) / hw, .78, .38) * smoothstep(1.0, 2.0, ax) * smoothstep(7.5, 6.8, ax) * (y < -2) + 1e-12
+    c0 = H + 2.62 + .50 * np.sin(np.pi * .8 * t) - .6 * t ** 6; hw = .60 * (1 - .72 * t ** 3)
+    return soft(np.abs(z - c0) / hw, .74, .5) * smoothstep(.9, 2.5, ax) * smoothstep(7.5, 6.8, ax) * (y < -2) + 1e-12
 face_hair("Brows", brow, 3400 // q, .8, lambda r: np.stack([sg(r[:, 0]), .2 + 0 * r[:, 0], .75 - .24 * np.abs(r[:, 0])], 1), .021, lay=.25)
 def stache_d(v):
     x, y, z = v.T; ax = np.abs(x)
-    c0 = M + 1.42 - .078 * ax ** 2; hw = .47 * (1 - .45 * np.clip(ax / 4.4, 0, 1) ** 2) * (.9 + .1 * smoothstep(0, .9, ax))
+    c0 = M + 1.36 - .070 * ax ** 2; hw = .38 * (1 - .45 * np.clip(ax / 4.4, 0, 1) ** 2) * (.9 + .1 * smoothstep(0, .9, ax))
     return soft(np.abs(z - c0) / hw, .80, .42) * smoothstep(3.9, 3.0, ax) * (y < -5)
 face_hair("Moustache", lambda v: stache_d(v) + 1e-12, 4200 // q, .42, lambda r: np.stack([sg(r[:, 0]) * (.25 + .12 * np.abs(r[:, 0])), 0 * r[:, 0], -.9 + 0 * r[:, 0]], 1), .019, lay=.25)
 def beard_d(v):
     """Short boxed beard: full on the chin, thinning into a strap up the jaw, plus soul patch."""
     x, y, z = v.T; ax = np.abs(x); h = z - H
-    jaw = -13.9 + .034 * ax ** 2.35                                  # lower edge of the jaw, front view
-    up = 2.9 - 1.75 * smoothstep(1.2, 4.6, ax)
+    jaw = -12.5 + .034 * ax ** 2.35                                  # lower edge of the jaw, front view
+    up = 2.5 - 1.5 * smoothstep(1.2, 4.6, ax)
     chin = soft(h - jaw - up, 0, .55) * soft(-(h - jaw), 1.3, .5) * (y < -2.6)
-    strap = soft(np.abs(h + 11.6 - .62 * (y + 2.6)) , .95, .75) * (y >= -3.4) * (y < 1.6) * .55 * (ax > 3)
+    strap = soft(np.abs(h + 10.5 - .62 * (y + 2.6)) , .95, .75) * (y >= -3.4) * (y < 1.6) * .55 * (ax > 3)
     soul = soft(ax - .35 * np.clip(M - 1.5 - z, 0, 9), .55, .35) * smoothstep(M - 1.3, M - 1.7, z) * (z > M - 5) * (y < -5)
     burn = soft(np.abs(y - .6), 1.0, .6) * (h > -10.5) * (h < -2) * .45 * (ax > 5)
-    return np.maximum.reduce([chin, strap, soul, burn]) * (h > -14.3) * (ax < 7.6) * ((y < -4.8) | (h > -12.4))
-face_hair("Goatee", lambda v: beard_d(v) ** 1.3 + 1e-12, 15000 // q, lambda r: .30 + .16 * smoothstep(4, 1, np.abs(r[:, 0])) * (r[:, 2] < M - 2), lambda r: np.stack([0 * r[:, 0], .15 * (r[:, 1] > -4) - .1, -1 + 0 * r[:, 0]], 1), .018, lay=.4, k=5)
+    return np.maximum.reduce([chin, strap, soul, burn]) * (h > -12.9) * (ax < 7.6) * ((y < -4.8) | (h > -11.1))
+face_hair("Goatee", lambda v: beard_d(v) ** 1.3 + 1e-12, 12500 // q, lambda r: .28 + .12 * smoothstep(4, 1, np.abs(r[:, 0])) * (r[:, 2] < M - 2), lambda r: np.stack([0 * r[:, 0], .15 * (r[:, 1] > -4) - .1, -1 + 0 * r[:, 0]], 1), .018, lay=.4, k=5)
 
 def lashes():
     out = []
     for s in (-1, 1):
         for top, n, L in ((1, 170, .24),):
             u = rng.uniform(-.95, .98, n); x = S.EYE[0] + u * S.EYE_W; zc = S.EYE[2] + .12 * (x - S.EYE[0])
-            h = 1.10 * (1 - np.abs(u) ** 2.3) ** .75 if top > 0 else -.92 * (1 - np.abs(u) ** 2.2) ** .8
+            h = 1.22 * (1 - np.abs(u) ** 2.3) ** .75 if top > 0 else -.92 * (1 - np.abs(u) ** 2.2) ** .8
             z = zc + h; dx, dz = x - S.EYE[0], z - S.EYE[2]
             y = S.EYE[1] - np.sqrt(np.clip((S.EYE_R + .22) ** 2 - dx ** 2 - dz ** 2, .01, None))
             r = np.stack([x, y, z], 1); t = np.linspace(0, 1, 7)[None, :, None]

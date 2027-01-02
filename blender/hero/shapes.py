@@ -2,38 +2,38 @@
 import numpy as np
 from sdf import *
 
-HZ = 160.0                       # head origin height (eye line)
+HZ = 158.9                       # head origin height (eye line)
 EYE = np.array([4.15, -5.6, HZ + 0.1])
-EYE_W = 1.88
+EYE_W = 1.98
 EYE_R = 2.45
-MOUTH_Z = HZ - 7.65
+MOUTH_Z = HZ - 6.95
 
 def eye_opening(ax, z):
     """Almond shape: <0 inside the opening."""
     u = (ax - EYE[0]) / EYE_W
     zc = EYE[2] + 0.12 * (ax - EYE[0])
-    top = 1.10 * np.clip(1 - np.abs(u) ** 2.3, 0, None) ** 0.75
-    bot = 0.90 * np.clip(1 - np.abs(u) ** 2.2, 0, None) ** 0.8
+    top = 1.22 * np.clip(1 - np.abs(u) ** 2.3, 0, None) ** 0.75
+    bot = 0.94 * np.clip(1 - np.abs(u) ** 2.2, 0, None) ** 0.8
     dz = z - zc
     return np.where(np.abs(u) < 1, np.maximum(dz - top, -dz - bot), 0.25 + (np.abs(u) - 1) * 2.1)
 
 def skull(p):
     x, y, z = p; ax = np.abs(x); q = [ax, y, z]
     d = ellipsoid(q, (0, 1.2, HZ + 2.5), (8.6, 9.6, 8.7))
-    return smin(d, ellipsoid(q, (0, -2.0, HZ - 3.9), (7.75, 6.9, 8.6)), 2.5)
+    return smin(d, ellipsoid(q, (0, -2.0, HZ - 3.5), (7.8, 6.9, 7.7)), 2.5)
 
 def hair_volume(p):
     """Outer silhouette of the haircut, measured from the character sheet."""
     d = ellipsoid(p, (0.2, 1.5, HZ + 4.3), (10.6, 11.5, 11.9))
-    d = smin(d, ellipsoid(p, (1.6, -6.4, HZ + 11.4), (8.0, 6.0, 5.0)), 2.5)
+    d = smin(d, ellipsoid(p, (1.6, -7.2, HZ + 11.4), (8.2, 6.2, 5.0)), 2.5)
     return smin(d, ellipsoid(p, (0, 3.4, HZ - 1.5), (9.4, 8.5, 7.6)), 2.0)
 
 def head(p):
     x, y, z = p; ax = np.abs(x); q = [ax, y, z]; Z = HZ; M = MOUTH_Z
     d = skull(p)
-    d = smin(d, capsule(q, (4.9, 1.2, Z - 7.0), (1.9, -6.5, Z - 11.9), 1.6, 1.8), 2.6)
-    d = smin(d, ellipsoid(q, (0, -7.0, Z - 11.9), (2.4, 2.0, 1.8)), 2.0)
-    d = smin(d, ellipsoid(q, (4.7, -4.8, Z - 3.8), (2.4, 2.0, 2.8)), 2.4)
+    d = smin(d, capsule(q, (5.0, 1.2, Z - 6.4), (1.9, -6.4, Z - 10.5), 1.6, 1.7), 2.6)
+    d = smin(d, ellipsoid(q, (0, -6.8, Z - 10.6), (2.3, 1.9, 1.7)), 2.0)
+    d = smin(d, ellipsoid(q, (4.6, -4.9, Z - 3.4), (2.6, 2.1, 2.6)), 2.4)
     d = smin(d, capsule(q, (2.0, -7.3, Z + 2.7), (5.8, -5.7, Z + 2.9), 0.75, 0.6), 2.2)
     # eye sockets, then lids wrapped over the eyeballs
     d = smax(d, -ellipsoid(q, (3.9, -9.3, Z + 0.2), (2.6, 1.7, 1.7)), 1.8)
@@ -41,18 +41,18 @@ def head(p):
     lid = eye_opening(ax, z)
     d = d + 0.07 * bump(lid, 0.52, 0.2) * smoothstep(EYE[2] + .2, EYE[2] + .7, z) * smoothstep(EYE[2] + 2.6, EYE[2] + 2.0, z) * smoothstep(1.02, .8, np.abs(ax - EYE[0]) / EYE_W) * (y < -5)
     # nose
-    d = smin(d, capsule(q, (0, -7.9, Z + 1.6), (0, -9.9, Z - 3.0), 0.60, 0.9), 1.1)
-    d = smin(d, ellipsoid(q, (0, -10.3, Z - 3.35), (1.3, 1.3, 1.1)), 0.7)
-    d = smin(d, ellipsoid(q, (1.42, -9.2, Z - 3.85), (0.68, 1.0, 0.74)), 0.3)
-    d = smax(d, -ellipsoid(q, (0.82, -10.0, Z - 4.75), (0.46, 0.7, 0.5)), 0.25)
+    d = smin(d, capsule(q, (0, -7.9, Z + 1.6), (0, -9.7, Z - 2.7), 0.60, 0.9), 1.1)
+    d = smin(d, ellipsoid(q, (0, -10.05, Z - 3.0), (1.25, 1.25, 1.05)), 0.7)
+    d = smin(d, ellipsoid(q, (1.34, -9.1, Z - 3.4), (0.64, .95, 0.7)), 0.3)
+    d = smax(d, -ellipsoid(q, (0.78, -9.8, Z - 4.28), (0.46, 0.7, 0.5)), 0.25)
     # mouth mound, lips, philtrum
-    d = smin(d, ellipsoid(q, (0, -6.9, M + .2), (3.9, 2.7, 2.7)), 1.6)
+    d = smin(d, ellipsoid(q, (0, -6.8, M + .2), (3.3, 2.5, 2.4)), 1.6)
     curve = 0.055 * ax ** 2; zs = z - 0.018 * ax ** 2
     bow = 0.10 * bump(ax, 0, .45)
     d = smin(d, capsule([ax, y - curve, zs + bow], (0, -9.45, M + 0.5), (2.6, -8.95, M + 0.12), 0.68, 0.2), 0.28)
     d = smin(d, capsule([ax, y - curve, zs], (0, -9.35, M - 0.66), (2.2, -8.95, M - 0.24), 0.86, 0.24), 0.28)
     d = d + 0.14 * bump(ax, 0, 0.38) * bump(z, M + 1.9, 0.7) * (y < -6)
-    d = d + 0.34 * bump(z, M - 2.0, 0.6) * bump(ax, 0, 1.9) * (y < -5)
+    d = d + 0.20 * bump(z, M - 1.9, 0.6) * bump(ax, 0, 1.9) * (y < -5)
     # ears
     e = rot(q, (8.0, 2.6, Z - 3.6), 2, -33)
     c = (8.0, 4.6, Z - 3.3)
