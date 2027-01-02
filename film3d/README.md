@@ -37,3 +37,10 @@ Run from `film3d/`: `ep03/data.py WORK_DIR`, `ep03/mix.py WORK_DIR SOUNDS_DIR OU
 Papa sits at an open fridge; Mummy explains with a bucket of water why the room gets hotter. `src/jugaad01.js`: `cast` (acting), `wet` (water that turns into heat), `lift` (the bucket in the fridge), `air` (cold air, arrows), cameras in `scene`; the opening 5 s is a teaser before the story goes back two hours. `src/heat.js` (the heat characters), `src/banner.js` (channel banner: `--t=0 --w=2560 --h=1440`).
 Times follow the voices: `jugaad01/plan.json` gives each line its gap after the one before, and every cue in the code is tied to a line's start or end.
 Run from `film3d/`: `jugaad01/data.py WORK_DIR`, `jugaad01/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/jugaad01.js`. `--t=-1` draws the cover. The 32 to 34 degree readings are illustrative.
+
+## Episode 4
+
+"फ़ोन वाला पापा!" (`src/ep04.js`). Line times follow the voices: `ep04/plan.json` holds the gaps, the code uses `c[id]` / `e[id]`.
+
+- Run from `film3d/`: `ep04/data.py WORK_DIR`, `ep04/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep04.js`. `--t=-1` draws the cover. Sounds are the files of Episodes 2 and 3 plus `episodes/ep04/sounds.json`.
+- New here: the steel plate ride (`slide`), the plate towers, the wall clock (`time(minutes)`) and the big horned face (`giantAt`), for reuse in Episode 5.

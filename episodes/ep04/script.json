@@ -1,0 +1,239 @@
+{
+ "title": "फ़ोन वाला पापा!",
+ "eleven": {
+  "model": "eleven_v3",
+  "cast": {
+   "mastu": {
+    "voice": "BFNscmhmWcKCrLj7X2Qw",
+    "tempo": 1.08
+   },
+   "mummy": {
+    "voice": "Rg5w9usCZCJdEdW501zk",
+    "tempo": 1.1
+   },
+   "papa": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -1,
+    "tempo": 1.1
+   },
+   "babu": {
+    "voice": "0GX60Gc0c2xLTa6QCDkV",
+    "semi": 2.5,
+    "fx": "highpass=f=250,",
+    "tempo": 1.1
+   },
+   "dada": {
+    "voice": "x3I60lc1eeBSTsQ7sT6I",
+    "tempo": 1.25
+   },
+   "devil": {
+    "voice": "h9T2LVqn08GUmYXqjOIE",
+    "semi": -2,
+    "fx": "aecho=0.8:0.6:28:0.22,bass=g=3,",
+    "tempo": 1.1
+   },
+   "evil": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -3.5,
+    "fx": "aecho=0.8:0.6:34:0.2,bass=g=4,",
+    "tempo": 1.1
+   },
+   "fone": {
+    "voice": "Zh845mZcOk2fUoLpOzfD",
+    "semi": -1,
+    "fx": "highpass=f=380,lowpass=f=3400,",
+    "tempo": 1.06
+   },
+   "babuf": {
+    "voice": "0GX60Gc0c2xLTa6QCDkV",
+    "semi": 2.5,
+    "fx": "highpass=f=380,lowpass=f=3400,",
+    "tempo": 1.1
+   },
+   "maha": {
+    "voice": "h9T2LVqn08GUmYXqjOIE",
+    "semi": -5,
+    "fx": "aecho=0.8:0.7:60|110:0.35|0.22,bass=g=6,",
+    "tempo": 1.08
+   }
+  }
+ },
+ "end": 1,
+ "lines": [
+  {
+   "id": "s1",
+   "who": "mastu",
+   "text": "पापा मेरे सामने खड़े हैं… तो ये फ़ोन किसका है?!",
+   "gap": 0.3,
+   "say": "[terrified whisper] पापा मेरे सामने खड़े हैं... [scared, louder] तो ये फ़ोन किसका है?!"
+  },
+  {
+   "id": "f1",
+   "who": "fone",
+   "text": "बेटा… असली पापा मैं हूँ! जो सामने खड़ा है… वो मैं नहीं हूँ!",
+   "gap": 0.3,
+   "say": "[desperate, urgent whisper] बेटा... असली पापा मैं हूँ! [terrified] जो सामने खड़ा है... वो मैं नहीं हूँ!"
+  },
+  {
+   "id": "k1",
+   "who": "evil",
+   "text": "किसका फ़ोन है… बेटा?",
+   "gap": 0.3,
+   "say": "[slow, sinister, smiling] किसका फ़ोन है... बेटा?"
+  },
+  {
+   "id": "s2",
+   "who": "mastu",
+   "text": "रॉन्ग नंबर!",
+   "gap": 0.3,
+   "say": "[nervous laugh, high pitched] रॉन्ग नंबर!"
+  },
+  {
+   "id": "b1",
+   "who": "babuf",
+   "text": "टोकन लो! लंच के बाद आना!",
+   "gap": 0.3,
+   "say": "[bored clerk, shouting] टोकन लो! लंच के बाद आना!"
+  },
+  {
+   "id": "d1",
+   "who": "devil",
+   "text": "ये आवाज़… ये तो पाताल का दफ़्तर है!",
+   "gap": 0.3,
+   "say": "[shocked] ये आवाज़... [alarmed] ये तो पाताल का दफ़्तर है!"
+  },
+  {
+   "id": "s3",
+   "who": "mastu",
+   "text": "मम्मी! ये पापा नकली हैं!",
+   "gap": 0.3,
+   "say": "[panicked, shouting] मम्मी! ये पापा नकली हैं!"
+  },
+  {
+   "id": "u1",
+   "who": "mummy",
+   "text": "पता है! पहले दिन से!",
+   "gap": 0.3,
+   "say": "[calm, amused] पता है! पहले दिन से!"
+  },
+  {
+   "id": "s4",
+   "who": "mastu",
+   "text": "तो भगाया क्यों नहीं?",
+   "gap": 0.3,
+   "say": "[confused, loud] तो भगाया क्यों नहीं?"
+  },
+  {
+   "id": "u2",
+   "who": "mummy",
+   "text": "पहले बर्तन तो धो ले!",
+   "gap": 0.3,
+   "say": "[mischievous, playful] पहले बर्तन तो धो ले!"
+  },
+  {
+   "id": "k2",
+   "who": "evil",
+   "text": "मुझे पाताल वापस भेजो! यहाँ बर्तन हैं… और EMI भी!",
+   "gap": 0.3,
+   "say": "[crying, exhausted] मुझे पाताल वापस भेजो! [sobbing] यहाँ बर्तन हैं... [wailing] और ई एम आई भी!"
+  },
+  {
+   "id": "u3",
+   "who": "mummy",
+   "text": "असली वाला पंद्रह साल से टिका है!",
+   "gap": 0.3,
+   "say": "[teasing, proud] असली वाला... पंद्रह साल से टिका है!"
+  },
+  {
+   "id": "u4",
+   "who": "mummy",
+   "text": "चल मस्तू! पापा को लाना है!",
+   "gap": 0.3,
+   "say": "[heroic battle cry] चल मस्तू! पापा को लाना है!"
+  },
+  {
+   "id": "s5",
+   "who": "mastu",
+   "text": "मम्मी! ब्रेक कहाँ है?!",
+   "gap": 0.3,
+   "say": "[screaming, terrified] मम्मी! ब्रेक कहाँ है?!"
+  },
+  {
+   "id": "u5",
+   "who": "mummy",
+   "text": "थाली में ब्रेक नहीं होता!",
+   "gap": 0.3,
+   "say": "[laughing wildly, shouting] थाली में ब्रेक नहीं होता!"
+  },
+  {
+   "id": "p1",
+   "who": "papa",
+   "text": "तुम आ गईं! मेरा नंबर नौ लाख… अभी सात चल रहा है!",
+   "gap": 0.3,
+   "say": "[crying with relief] तुम आ गईं! [sobbing] मेरा नंबर नौ लाख... अभी सात चल रहा है!"
+  },
+  {
+   "id": "u6",
+   "who": "mummy",
+   "text": "मेरे पति को लाइन में किसने लगाया?!",
+   "gap": 0.3,
+   "say": "[low, menacing] मेरे पति को... लाइन में... [roaring] किसने लगाया?!"
+  },
+  {
+   "id": "b2",
+   "who": "babu",
+   "text": "महारानी! इनका लंच… अभी ख़त्म हुआ!",
+   "gap": 0.3,
+   "say": "[terrified, stammering] म... महारानी! इनका लंच... अभी ख़त्म हुआ!"
+  },
+  {
+   "id": "p2",
+   "who": "papa",
+   "text": "तुम्हें पता कैसे चला… वो मैं नहीं था?",
+   "gap": 0.3,
+   "say": "[emotional, soft] तुम्हें पता कैसे चला... वो मैं नहीं था?"
+  },
+  {
+   "id": "u7",
+   "who": "mummy",
+   "text": "घर के सारे काम टाइम पर हो रहे थे… समझ गई, तुम घर पर नहीं हो!",
+   "gap": 0.3,
+   "say": "[warm, teasing] घर के सारे काम टाइम पर हो रहे थे... [laughing] समझ गई, तुम घर पर नहीं हो!"
+  },
+  {
+   "id": "h1",
+   "who": "papa",
+   "text": "हा हा हा!",
+   "gap": 0.3,
+   "say": "[laughing loudly, happy] हा हा हा हा हा!"
+  },
+  {
+   "id": "g1",
+   "who": "dada",
+   "text": "मैंने कहा था ना… रात बारह बजे मत हँसना!",
+   "gap": 0.3,
+   "say": "[slow, ominous whisper] मैंने कहा था ना... रात बारह बजे... मत हँसना!"
+  },
+  {
+   "id": "x1",
+   "who": "maha",
+   "text": "इस बार… पूरा परिवार हँसा है!",
+   "gap": 0.3,
+   "say": "[deep demonic voice, slow, delighted] इस बार... पूरा परिवार हँसा है!"
+  },
+  {
+   "id": "s6",
+   "who": "mastu",
+   "text": "हमारा क्या होगा? जानना है तो जल्दी फ़ॉलो करो! सब्सक्राइब करो!",
+   "gap": 0.3,
+   "say": "[panicked, out of breath] हमारा क्या होगा? जानना है तो... जल्दी फ़ॉलो करो! सब्सक्राइब करो!"
+  },
+  {
+   "id": "x2",
+   "who": "maha",
+   "text": "पहले… किसको ले जाऊँ?",
+   "gap": 0.3,
+   "say": "[deep demonic voice, playful, slow] पहले... किसको ले जाऊँ?"
+  }
+ ]
+}

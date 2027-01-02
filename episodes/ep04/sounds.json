@@ -1,0 +1,25 @@
+{
+ "note": "other effects, bed, music and music2 are the files of Episodes 2 and 3",
+ "effects": [
+  [
+   "bell",
+   4.0,
+   "One single deep grandfather clock strike, dark, resonant, slow decay, no music"
+  ],
+  [
+   "plates",
+   2.2,
+   "A tall pile of steel plates and dishes wobbling then crashing on a kitchen floor, comedic, no music"
+  ],
+  [
+   "slide",
+   4.0,
+   "Big steel plate sledding fast down a stone slide, metallic scraping whoosh, wind, playful, no music"
+  ],
+  [
+   "growl",
+   3.5,
+   "Huge demon deep slow chuckle rumbling in a dark room, sub bass, no words, no music"
+  ]
+ ]
+}
