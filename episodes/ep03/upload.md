@@ -19,16 +19,30 @@
 **टैग**
 Masti Nagar Animation, masti nagar, masti nagar ep 3, masti nagar episode 3, मस्ती नगर, मस्ती नगर एपिसोड 3, do papa, asli papa kaun, asli nakli papa, mummy papa comedy, husband wife comedy, pati patni comedy, hindi cartoon, cartoon in hindi, funny cartoon hindi, comedy cartoon, horror comedy cartoon, bhoot wala cartoon, 3d animation hindi, hindi comedy, family comedy, हिंदी कार्टून
 
-## Instagram + Facebook (एक ही कैप्शन)
+## Facebook
+सच बताना… आपके पति को शादी की तारीख़ याद है? 😂
+
+इस घर में दो-दो पापा हैं! 😱
+एक बर्तन धोता है, तारीफ़ करता है, शादी की तारीख़ भी याद है…
+मम्मी बोलीं: "इतना अच्छा पति, असली हो ही नहीं सकता!" 🤣
+
+आख़िर तक देखना, फ़ोन पर जो निकला… 📞😳
+
+👇 कमेंट में लिखो: असली पापा कौन? "घर वाला" या "फ़ोन वाला"?
+❤️ हँसी आई तो अपने परिवार के साथ शेयर करें!
+🔔 अगला एपिसोड देखने के लिए पेज को फ़ॉलो करें!
+
+#MastiNagarAnimation #HindiCartoon #HindiComedy
+
+## Instagram
 इतना अच्छा पति… असली हो ही नहीं सकता! 😂
 
-घर में दो-दो पापा 😱 मम्मी के तीन सवाल, और नकली वाला सीधा पाताल!
-
+घर में दो-दो पापा 😱 नकली वाला सीधा पाताल!
 पर आख़िर में फ़ोन किसका आया? 📞
 
-👇 असली कौन? "घर वाला" या "फ़ोन वाला", कमेंट करो!
-😂 ये उस पति को भेजो जो शादी की तारीख़ भूल जाता है!
-🔔 अगला एपिसोड देखने के लिए पेज को फ़ॉलो करें!
+👇 "घर वाला" या "फ़ोन वाला"?
+📩 उसे भेजो जो शादी की तारीख़ भूल जाता है!
+🔔 अगला एपिसोड देखने के लिए फ़ॉलो करें!
 
 #MastiNagarAnimation #hindicartoon #hindicomedy #husbandwifecomedy #horrorcomedy
 
