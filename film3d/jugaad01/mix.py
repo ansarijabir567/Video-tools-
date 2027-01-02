@@ -20,15 +20,15 @@ def pop(at, f, g=-10):
     x = np.arange(int(.13*SR))/SR; y = np.sin(2*np.pi*np.cumsum(f*(1 + 1.3*x/.13))/SR)*np.sin(np.pi*x/.13)**.7*V*1.6*dB(g); k = int(at*SR); y = y[:max(0, N - k)]; fx[k:k + len(y)] += y[:, None]
 dh = e["h3"] - c["h3"]; suck = c["h3"] + dh*.74; comp = c["h4"] + 1; sq = e["h4"] - .25; out = c["h5"] + 1.5; boom = e["a4"] - .3
 pop(c["h1"] - .12, 420, -4); pop(c["h1"] - .02, 620, -5); hit("fly", c["h2"] + .9, -6, .4); [pop(x, f, -12) for x, f in ((c["h2"] - .2, 700), (c["a2"] + .9, 560), (c["h6"] - .1, 760), (c["h8"] - .25, 480), (c["h8"] + 1.1, 620), (c["h8"] + 1.7, 760))]
-hit("rush", suck + .05, -1, .4); hit("comet", suck + .9, -7, .4); hit("slam", comp, -3, .4); hit("power", sq - .1, -3, .5); hit("burst", out - .9, -5, .5); hit("fly", out + .5, -3, .5); hit("bonk", e["h5"] - 1.3, -8); hit("fly", c["h7"] + 1.9, -3, .5); hit("comet", e["h7"] - .6, -5, .5)
+hit("rush", suck + .05, -6, .4); hit("comet", suck + .9, -7, .4); hit("slam", comp, -3, .4); hit("power", sq - .1, -3, .5); hit("burst", out - .9, -5, .5); hit("fly", out + .5, -3, .5); hit("bonk", e["h5"] - 1.3, -8); hit("fly", c["h7"] + 1.9, -3, .5); hit("comet", e["h7"] - .6, -5, .5)
 hit("swing", c["m1"] - .3, -6, .2); hit("slam", c["m1"], -4, .4); hit("rush", boom - .5, -6, .3); hit("slam", boom, 6, .7); hit("gate", boom + .1, 1, 1.2, 2.6); hit("bonk", boom + .9, -6); hit("swing", c["m2"] + .5, -4, .2); hit("reveal", c["h8"] + .3, -9, .8)
 # the machine: liquid boiling in the pipe, the motor, the squeeze
 bub = np.zeros(N)
 for a in np.sort(rg.uniform(c["h3"] - .8, c["h4"] + .8, 150)):
     w = .5 + np.clip((a - c["h3"] - dh*.35)/(dh*.3), 0, 1)*.9; x = np.arange(int(.05*SR))/SR; f = rg.uniform(350, 950); y = np.sin(2*np.pi*(f*x + f*7*x**2))*np.exp(-x*70)*w; k = int(a*SR); bub[k:k + len(y)] += y
-fx += bub[:, None]*V*.55
+fx += bub[:, None]*V*.25
 near = np.interp(t, [0, 1, c["h4"] - 1, comp, sq, c["h5"] + 1.5, out + 1.2, D], [.12, .12, .2, 1, 1.25, .5, .1, .08]); pit = np.interp(t, [comp, sq, sq + .5], [1, 1.5, 1]); ph = 2*np.pi*np.cumsum(50*pit)/SR; mot = (np.sin(ph) + .6*np.sin(2*ph) + .3*np.sin(4*ph) + .15*np.sin(7*ph))*(.75 + .25*np.sin(ph/5)); fx += (mot*near*V*.34)[:, None]
-wind = band(rg.standard_normal((N, 2)), 300, 1600); fx += wind/np.sqrt((wind**2).mean())*V*q((0, dB(-22)), (c["h2"] + 1, dB(-20)), (c["h3"], dB(-15)), (suck, dB(-9)), (comp, dB(-22)), (out, dB(-26)), (c["h7"] + 2, dB(-20)), (e["h7"], dB(-24)), (D, dB(-40)))
+wind = band(rg.standard_normal((N, 2)), 300, 1600); fx += wind/np.sqrt((wind**2).mean())*V*q((0, dB(-22)), (c["h2"] + 1, dB(-20)), (c["h3"], dB(-15)), (suck, dB(-13)), (comp, dB(-22)), (out, dB(-26)), (c["h7"] + 2, dB(-20)), (e["h7"], dB(-24)), (D, dB(-40)))
 def loop(n): x = load(n); f = SR; o = x[:-f].copy(); r = np.linspace(0, 1, f)[:, None]; o[:f] = o[:f]*np.sqrt(r) + x[-f:]*np.sqrt(1 - r); x = np.tile(o, (N//len(o) + 2, 1))[:N]; return x/np.sqrt((x**2).mean())
 def hush(*S):
     y = np.ones(N)
@@ -38,9 +38,9 @@ sp = np.clip(np.sqrt(np.convolve((voc**2).mean(1), np.ones(9600)/9600, "same"))/
 mus = loop("music")*V*dB(-8)*still*hush((c["h3"] - .6, e["h4"], .6), (c["h7"] + 1.0, e["h7"], .5), (boom - .3, boom + 1, .6))*(1 - .55*sp)
 def ride(src, a, b, g):
     x = load("music2"); x /= np.sqrt((x[:int(10*SR)]**2).mean()); a, b = int(a*SR), int(b*SR); x = x[int(src*SR):][:b - a].copy(); n = 12000; x[:n] *= np.linspace(0, 1, n)[:, None]; x[-n:] *= np.linspace(1, 0, n)[:, None]; y = np.zeros((N, 2)); y[a:a + len(x)] = x; return y*V*dB(g)*(1 - .5*sp)
-mus = mus + ride(3, comp - .2, c["a2"] - .2, -7)*still + ride(0, c["h7"] + .9, c["m1"] - .3, -6)
+mus = mus + ride(3, comp - .2, c["a2"] - .2, -10)*still + ride(0, c["h7"] + .9, c["m1"] - .3, -6)
 bed = loop("bed")*V*q((0, dB(-18)), (c["h3"] - .8, dB(-16)), (c["h3"], dB(-8)), (suck, dB(-7)), (comp + .5, dB(-12)), (out, dB(-20)), (D, dB(-20)))*(1 - .3*sp)
-wet = voc*0; inside = q((c["h3"] - .5, .1), (c["h3"] + .2, .9), (comp, 1.3), (c["h5"] + .8, 1.2), (out + .4, .1))
+wet = voc*0; inside = q((c["h3"] - .5, .1), (c["h3"] + .2, .5), (comp, .7), (c["h5"] + .8, .6), (out + .4, .1))
 for x, g in ((.05, .2), (.09, .14), (.16, .09), (.27, .05)): k = int(x*SR); wet[k:] += voc[:-k, ::-1]*g
-y = voc + wet*inside + fx*(1 - .35*sp) + bed + mus; y = np.tanh(y*1.15)/1.15; y *= .85/abs(y).max(); y[-4800:] *= np.linspace(1, 0, 4800)[:, None]; sf.write(OUT, y, SR)
+y = voc + wet*inside + fx*(1 - .5*sp) + bed + mus; y = np.tanh(y*1.15)/1.15; y *= .85/abs(y).max(); y[-4800:] *= np.linspace(1, 0, 4800)[:, None]; sf.write(OUT, y, SR)
 for n, x in (("voice", voc), ("bed", bed), ("music", mus), ("effects", fx), ("all", y)): print(f"{n:8}", *(f"{20*np.log10(np.sqrt((x[int(k*SR):int((k + 2)*SR)]**2).mean()) + 1e-5):.0f}" for k in range(0, int(D) - 1, 2)))
