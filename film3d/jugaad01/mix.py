@@ -23,9 +23,9 @@ door = c["p0"] + 1.05; sit = c["a1"] - .12; hot = e["a1"] + .1; touch = c["n3"] 
 start = c["p0"] - .45; hit("reveal", .12, -5, .6); hit("burst", f("s0", .33), -6, .5); hit("swing", start - .05, -4, .3); hit("rush", start - .1, -8, .3); hit("door", door + .1, -4, .4, 1.4); hit("rush", door + .55, -13, .6); hit("comet", door + .9, -14, .6); pop(sit + .1, 420, -8)
 [hit("tick", hot + .25 + i*.17, -13, .05, .12) for i in range(8)]; hit("bonk", c["n1"] - .08, -9); hit("swing", c["n2"] - .55, -9, .2)
 hit("burst", touch, -7, .5); hit("bonk", touch + .12, -8); pop(ins + .1, 520, -6); pop(f("n4", .02), 640, -9); [pop(f("n4", .24) + i*.1, 420 - 60*i, -7) for i in range(3)]
-a4 = f("n4", .5); cyc = (e["n4"] + .35 - a4)/2
+a4 = f("n4", .5); cyc = (c["k1"] - .14 - a4)/2
 for i in (0, 1): [pop(a4 + cyc*(i + .1 + .05*j), 600 + 90*j, -12) for j in range(3)]; hit("fly", a4 + cyc*(i + .45), -12, .3); hit("swing", a4 + cyc*(i + .74), -7, .3)
-hit("rush", wat + .5, -11, .6); pop(c["n6"] - .1, 380, -6); hit("reveal", c["n7"] + .1, -11, .6); hit("power", f("n7", .6), -14, .5); pop(c["a3"] - .15, 560, -9); pop(hot + .05, 500, -7); pop(hot + .75, 820, -6); pop(c["n7"] + .1, 600, -8); hit("rush", ac + .6, -11, .7); pop(c["n9"] + 1.3, 380, -7); pop(c["n9"] + 2.05, 700, -6); hit("fly", ac + 1.2, -8, .5)
+hit("rush", wat + .5, -11, .6); pop(c["n6"] - .1, 380, -6); hit("reveal", c["n7"] + .1, -11, .6); hit("power", f("n7", .6), -14, .5); pop(c["a3"] - .15, 560, -9); [pop(x, 95, 0) for b in range(5) for x in (c["k1"] + .05 + b*.667, c["k1"] + .24 + b*.667)]; hit("fly", f("k1", .5), -10, .5); pop(f("s0", .34), 760, -6); pop(f("s0", .52), 420, -6); pop(c["r1"] - .1, 640, -8); pop(hot + .05, 500, -7); pop(hot + .75, 820, -6); pop(c["n7"] + .1, 600, -8); hit("rush", ac + .6, -11, .7); pop(c["n9"] + 1.3, 380, -7); pop(c["n9"] + 2.05, 700, -6); hit("fly", ac + 1.2, -8, .5)
 pop(c["a4"] - .05, 760, -6); hit("rush", boom - .5, -6, .3); hit("slam", boom, 6, .7); hit("gate", boom + .1, 1, 1.2, 2.6); hit("bonk", boom + .9, -6); pop(c["m2"] - .02, 820, -7); hit("swing", c["m2"] + .5, -4, .2); [pop(x, w, -12) for x, w in ((c["h8"] - .25, 480), (f("h8", .45), 620), (f("h8", .66), 760))]
 # water: filling, sloshing, pouring, draining
 def noise(lo, hi): w = band(rg.standard_normal((N, 2)), lo, hi); return w/np.sqrt((w**2).mean())
@@ -35,7 +35,7 @@ for A, Z, m, g in ((wat, f("n5", .26), 60, 1), (f("n5", .36), f("n5", .46), 22, 
 fx += bub[:, None]*V*.3
 fx += noise(500, 3200)*V*q((0, 0), (wat - .01, 0), (wat + .2, .1), (f("n5", .24), .03), (f("n5", .6), .03), (f("n5", .64), .13), (f("n5", .78), .12), (f("n5", .84), .02), (ac + .2, .02), (ac + .5, .14), (e["n9"], .12), (e["n9"] + .4, 0), (D, 0))
 fx += noise(250, 1500)*V*q((0, 0), (door, 0), (door + .5, .2), (sit, .08), (hot, .06), (touch - .9, .04), (touch - .8, 0), (ins, .06), (wat - .1, .05), (wat, 0), (D, 0))
-near = np.interp(t, [0, door, door + .3, touch - 1, touch - .9, ins, wat - .1, wat, f("n7", .5), f("n7", .6), e["n7"], e["n7"] + .4, D], [.05, .05, .1, .1, .5, .3, .3, .05, .05, .3, .3, .08, .05]); ph = 2*np.pi*50*t; fx += ((np.sin(ph) + .6*np.sin(2*ph) + .3*np.sin(4*ph) + .15*np.sin(7*ph))*(.75 + .25*np.sin(ph/5))*near*V*.3)[:, None]
+near = np.interp(t, [0, door, door + .3, touch - 1, touch - .9, ins, c["k1"] - .2, c["k1"], wat - .1, wat, f("n7", .5), f("n7", .6), e["n7"], e["n7"] + .4, D], [.05, .05, .1, .1, .5, .3, .3, .5, .35, .05, .05, .3, .3, .08, .05]); ph = 2*np.pi*50*t; fx += ((np.sin(ph) + .6*np.sin(2*ph) + .3*np.sin(4*ph) + .15*np.sin(7*ph))*(.75 + .25*np.sin(ph/5))*near*V*.3)[:, None]
 def loop(n): x = load(n); f = SR; o = x[:-f].copy(); r = np.linspace(0, 1, f)[:, None]; o[:f] = o[:f]*np.sqrt(r) + x[-f:]*np.sqrt(1 - r); x = np.tile(o, (N//len(o) + 2, 1))[:N]; return x/np.sqrt((x**2).mean())
 def hush(*S):
     y = np.ones(N)
