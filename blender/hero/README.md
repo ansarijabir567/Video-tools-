@@ -12,3 +12,13 @@ venv/bin/python blender/hero/render.py hero.blend out.png front 720 1440 80 --ex
 - `render.py`: studio renders. Views: front side back q face faceq faces expr bust shirt hand eye shoe. `--turn=0,72,72` renders a turntable.
 
 Not rigged yet: there is no skeleton, and expressions are applied at render time.
+
+## Motorcycle short
+
+`ride.py` poses the hero on a procedural motorcycle and renders three 5 s shots: side tracking, front close-up, stop and side stand.
+`ride_audio.py` synthesises the engine, effects and music.
+
+```bash
+python blender/hero/ride.py hero.blend frames 1 0 120 1 720 1280 10   # shot, first, last, step, width, height, samples
+python blender/hero/ride_audio.py ride.wav
+```
