@@ -34,6 +34,6 @@ Two Papas, three questions, and a chase over the roofs on a flying rolling pin. 
 Run from `film3d/`: `ep03/data.py WORK_DIR`, `ep03/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/ep03.js`. `--t=-1` draws the cover. Render four parts at once and join them.
 
 ## Papa's hacks 1: fridge as an AC
-One unbroken camera move through a house cut in half; the heat itself explains the machine. `src/jugaad01.js` (set, pipe loop, camera keys in `scene`), `src/heat.js` (the heat characters), `src/banner.js` (channel banner: `--t=0 --w=2560 --h=1440`).
+Papa sits at an open fridge; Mummy explains with a bucket of water why the room gets hotter. `src/jugaad01.js`: `cast` (acting), `wet` (water that turns into heat), `lift` (the bucket in the fridge), `air` (cold air, arrows), cameras in `scene`; the opening 5 s is a teaser before the story goes back two hours. `src/heat.js` (the heat characters), `src/banner.js` (channel banner: `--t=0 --w=2560 --h=1440`).
 Times follow the voices: `jugaad01/plan.json` gives each line its gap after the one before, and every cue in the code is tied to a line's start or end.
 Run from `film3d/`: `jugaad01/data.py WORK_DIR`, `jugaad01/mix.py WORK_DIR SOUNDS_DIR OUT.wav`, then `render.mjs src/jugaad01.js`. `--t=-1` draws the cover. The 32 to 34 degree readings are illustrative.
